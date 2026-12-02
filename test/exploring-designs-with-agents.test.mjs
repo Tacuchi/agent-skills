@@ -45,6 +45,24 @@ test('comparator.html makes no external network requests and has valid JS', () =
   assert.doesNotThrow(() => new Function(script), 'comparator.html script parses as valid JS');
 });
 
+test('comparator.html scopes repeated SVG IDs per slot, hides missing mono, and supports theme config', () => {
+  const html = readFileSync(comparatorPath, 'utf8');
+  const fnMatch = /function scopeSvgIds\([\s\S]*?\n\}/.exec(html);
+  assert.ok(fnMatch, 'comparator.html defines scopeSvgIds');
+  const scopeSvgIds = new Function(`${fnMatch[0]}; return scopeSvgIds;`)();
+  const sample = '<svg><defs><linearGradient id="v1-grad"></linearGradient><path id="v1-shape"/></defs><rect fill="url(#v1-grad)"/><use href="#v1-shape"/><use xlink:href="#v1-shape"/></svg>';
+  const first = scopeSvgIds(sample, 's1');
+  const second = scopeSvgIds(sample, 's2');
+  assert.match(first, /id="s1-v1-grad"/);
+  assert.match(first, /url\(#s1-v1-grad\)/);
+  assert.match(first, /href="#s1-v1-shape"/);
+  assert.match(first, /xlink:href="#s1-v1-shape"/);
+  assert.match(second, /id="s2-v1-grad"/);
+  assert.notEqual(first, second, 'distinct slots never share SVG IDs');
+  assert.match(html, /const hasMono = !mono\.startsWith\("<em"\)/, 'optional mono preview is guarded');
+  assert.match(html, /config\.theme/, 'comparator reads optional theme overrides from rounds.json');
+});
+
 test('rounds.example.json parses with the expected shape', () => {
   const data = JSON.parse(readFileSync(roundsExamplePath, 'utf8'));
   assert.equal(typeof data.rounds, 'object');

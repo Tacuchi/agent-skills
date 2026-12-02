@@ -1,6 +1,6 @@
 ---
 name: exploring-designs-with-agents
-description: "Runs a visual design exploration (a logo, app icon, or app screens) with several agents in parallel across converging rounds: writes one shared brief with the person, enforces a manifest.json and CSS-variable SVG delivery contract, compares deliveries in a local HTML comparator on 127.0.0.1 where the person stars favorites, and hands the production kit to the winning agent. Use when asked to explore a logo, icon, visual mark, or app screen directions with multiple agents or design tools in parallel rounds. Not for specifying UI journeys and states before visual design (the `ui-authoring` skill covers that, if available), nor for general multi-agent task orchestration (the `master` and `coordinating-agents` skills cover launching and supervising agents, if available)."
+description: "Runs parallel visual design explorations (a logo, brand mark, or app icon) across converging rounds with one shared brief, a manifest.json and CSS-variable SVG contract, a local 127.0.0.1 comparator with star picks, and final kit handoff. Use when exploring logo, icon, favicon, or visual mark directions with multiple agents. Not for specifying or building UI screens or design systems (a design skill covers that, if available), nor for general multi-agent orchestration (the `master` and `coordinating-agents` skills, if available)."
 ---
 
 # Exploring designs with agents
@@ -13,7 +13,6 @@ Run parallel visual explorations across converging rounds so the person compares
 - This skill works standalone. Optional complements, if installed:
   - The `master` skill or the `coordinating-agents` skill can launch and supervise the parallel agent panes.
   - A dedicated logo craft skill (such as `logo-design`, if installed) can guide each agent's concept-and-audit pass inside a round, stopping at the concept checkpoint before building the full production kit.
-  - The `ui-authoring` skill can lock down journeys and states before an app screen exploration.
 - Never require another skill; fall back cleanly when one is absent.
 
 ## Workflow
@@ -48,11 +47,14 @@ Run parallel visual explorations across converging rounds so the person compares
 
 1. Copy [assets/comparator.html](assets/comparator.html) into `<work-dir>/comparator.html`.
 2. Write `<work-dir>/rounds.json` following [assets/rounds.example.json](assets/rounds.example.json), listing each round's `prefix` and participating `agents`.
-3. Start a local loopback HTTP server **detached** so it stays alive after the tool call or session ends:
+3. Start a local loopback HTTP server **detached** so it stays alive after the tool call or session ends, keeping the log and PID inside the workspace:
 
    ```sh
-   nohup python3 -m http.server <port> --bind 127.0.0.1 --directory <work-dir> >/tmp/design-comparator.log 2>&1 &
+   nohup python3 -m http.server <port> --bind 127.0.0.1 --directory <work-dir> >"<work-dir>/.comparator.log" 2>&1 &
+   echo $! > "<work-dir>/.comparator.pid"
    ```
+
+   When the exploration finishes, stop the server with `kill "$(cat <work-dir>/.comparator.pid)"`.
 
 4. Give the person the local URL `http://127.0.0.1:<port>/comparator.html?round=<n>`.
 5. The comparator inlines every agent's SVGs across dark, light, single-ink black, and single-ink white themes, at 16, 32, 48, and 128 px, plus a browser-tab preview, circle and squircle adaptive masks, and a themed monochrome icon.
@@ -70,14 +72,6 @@ Run parallel visual explorations across converging rounds so the person compares
 1. Stop concept rounds as soon as the person confirms a winning variant and any final micro-adjustments.
 2. Assign **only the winning agent** to generate the production kit (see the checklist in [references/delivery-contract.md](references/delivery-contract.md)): master SVGs with literal colors (no CSS `var()`), platform icon layers across densities, monochrome icon, splash assets, store graphics (such as 512×512 icon and 1024×500 feature graphic), favicons, open font license file (such as OFL), and a contact sheet.
 
-## App screen explorations with two design tools
-
-When exploring UI screens rather than SVG marks:
-
-1. Write one shared screen brief with the person first (product context, target journeys, key states, viewport, visual tone, fictional sample data).
-2. Feed that identical brief to two design tools or agents in parallel (for example, two separate UI generators).
-3. Save each tool's outputs side by side in separate subfolders, compare them against the brief's states and constraints, and have the person pick one direction before building code.
-
 ## Verified traps
 
 - **Accent piece on a plate vanishes in single-ink mode:** collapsing `--accent` to `currentColor` makes an accent over a filled plate disappear. Give accents or cutouts on plates their own `--ink-inverse` variable.
@@ -85,7 +79,7 @@ When exploring UI screens rather than SVG marks:
 - **Headless Chrome `--virtual-time-budget` does not advance CSS animations:** inspect animation frames by pausing the animation at target timestamps with negative `animation-delay` (for example, `animation-play-state: paused; animation-delay: -0.4s`).
 - **Default animations miss intent:** ask the person what motion must express before generating animated variants.
 - **`qlmanage -t` is not a valid SVG preview:** macOS QuickLook thumbnails composite onto opaque white and crop wide SVGs. Verify with headless Chrome over local HTTP instead.
-- **Outlining text without `fontTools`:** when Python `fontTools` is unavailable, convert glyph outlines with `fontkit` in a temporary directory outside the project repository.
+- **Outlining text without `fontTools`:** when Python `fontTools` is unavailable, convert text to paths with `inkscape --export-text-to-path --export-plain-svg --export-filename=<out.svg> <in.svg>`, or (only if installing Node packages is approved) outline glyphs with `fontkit` in a temporary directory outside the project repository.
 - **Browser verification triggers computer-use:** an agent told only to "verify in a browser" may attempt desktop control. Specify headless Chrome and explicitly forbid computer-use.
 - **Foreground HTTP server dies:** an HTTP server tied to a shell turn exits when the turn or session ends. Always bind to `127.0.0.1` and detach with `nohup`.
 - **Prompt echo fools completion monitors:** waiting for the word "done" in pane output matches the brief itself. Check for `<agent>/manifest.json` on disk.

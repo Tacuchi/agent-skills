@@ -41,7 +41,7 @@ Share this contract with every agent in a round so all outputs drop straight int
 
 | File | Required | Canvas and rules |
 |---|---|---|
-| `<id>-iso.svg` | Yes | Symbol / adaptive foreground. `viewBox="0 0 108 108"`, transparent background, core shape inside `21..87`. |
+| `<id>-iso.svg` | Yes | Symbol / adaptive foreground. Transparent background on a square `viewBox`: use `viewBox="0 0 108 108"` with the core shape inside `21..87` for Android adaptive icons, or a tight square `viewBox` (for example `0 0 64 64`) with ~10% optical padding for web-only marks. |
 | `<id>-logo.svg` | Yes (logo rounds) | Horizontal lockup (symbol + wordmark). Tight `viewBox`, legible on both dark and light backgrounds. |
 | `<id>-mono.svg` | Optional (recommended for app icons) | Single-ink version on the same canvas as `<id>-iso.svg`, colored exclusively with `currentColor`. |
 | `<id>-bg.svg` | Optional | Full-bleed background layer (`viewBox="0 0 108 108"`) composited behind `<id>-iso.svg` by the comparator. |
@@ -73,12 +73,19 @@ Prefix every internal SVG `id` (`linearGradient`, `radialGradient`, `clipPath`, 
 
 - Use open/licensed fonts only (such as SIL OFL) or hand-crafted geometric paths. Never use proprietary system fonts.
 - Convert wordmark text to SVG paths so `<id>-logo.svg` renders identically without installed fonts.
-- If Python `fontTools` is unavailable, outline glyphs using `fontkit` in a temporary folder outside the project repository.
+- If Python `fontTools` is unavailable, outline text with `inkscape --export-text-to-path --export-plain-svg --export-filename=<out.svg> <in.svg>`, or (only if installing Node packages is approved) outline glyphs using `fontkit` in a temporary folder outside the project repository.
 
 ## Self-verification before delivering
 
 1. Serve `<work-dir>` locally on loopback (`python3 -m http.server <port> --bind 127.0.0.1 --directory <work-dir>`).
-2. Capture screenshots of `http://127.0.0.1:<port>/comparator.html?round=<n>` using **headless Chrome**.
+2. Capture screenshots of `http://127.0.0.1:<port>/comparator.html?round=<n>` using **headless Chrome** (`<chrome-bin>` is `google-chrome` or `chromium` on Linux, or `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` on macOS):
+
+   ```sh
+   "<chrome-bin>" --headless=new --disable-gpu --window-size=1440,2200 \
+     --screenshot="<agent>/work/round-<n>.png" \
+     "http://127.0.0.1:<port>/comparator.html?round=<n>"
+   ```
+
    - Never use computer-use or desktop automation.
    - Never rely on `qlmanage -t` (it composites on white and crops wide SVGs).
 3. Inspect every variant at 16, 32, 48, and 128 px, in dark, light, and single-ink themes, in the browser-tab preview, under circle and squircle masks, and in the themed monochrome preview.

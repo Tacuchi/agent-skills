@@ -48,7 +48,7 @@ Date: <YYYY-MM-DD>. Confirmed with the person.
 
 - Follow the delivery contract in `contract.md`.
 - Do not ask blocking questions during the round; make reasonable decisions and record assumptions in `notes.md`.
-- If a dedicated logo craft skill is installed, follow its concept and audit stages and stop at the concept checkpoint (do not generate the production kit yet).
+- If a dedicated logo craft skill is installed, follow its concept and audit stages and stop at the concept checkpoint (do not generate the production kit yet). Where `contract.md` defines filenames, `viewBox`, or CSS variables, `contract.md` overrides any craft skill's defaults.
 ```
 
 ## Converging round brief template (round N)
@@ -80,13 +80,3 @@ Change only **one or two axes** per round so feedback stays legible.
 - Produce <e.g. 3> variants: <e.g. at least 1 refining the starred pick along the new axis, and up to 2 fresh interpretations>.
 - Follow `contract.md` in this round's folder.
 ```
-
-## App screen exploration brief additions
-
-When comparing two design tools in parallel on app screens instead of SVG marks, include these sections in the shared brief:
-
-- **Target screens (2–4 key views):** name each screen, its primary action, and the next transition.
-- **Required states:** populated, empty, loading, and error/recovery state for each screen.
-- **Platform and viewport:** mobile or desktop dimensions, light/dark mode expectation, and native conventions (such as edge-to-edge safe areas).
-- **Sample content:** concrete fictional copy and realistic item lengths — never real personal data or placeholder lorem ipsum that hides layout bugs.
-- **Comparison rubric:** list the 3–4 criteria the person will judge side by side (hierarchy, scannability, tone, implementation fit).

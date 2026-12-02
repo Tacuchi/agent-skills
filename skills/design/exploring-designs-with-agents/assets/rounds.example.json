@@ -1,6 +1,12 @@
 {
   "title": "Brand Mark Exploration",
   "default_round": "1",
+  "theme": {
+    "accent_dark": "#6ee7b7",
+    "accent_light": "#0f766e",
+    "mono_bg": "#23362f",
+    "mono_fg": "#b7f2dc"
+  },
   "rounds": {
     "1": {
       "prefix": "",

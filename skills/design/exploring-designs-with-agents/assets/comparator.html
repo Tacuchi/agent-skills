@@ -11,7 +11,11 @@
   --txt: #e6e6e2;
   --mut: #a3a39b;
   --line: #2b2b28;
-  --accent-ui: #6ee7b7;
+  --accent-dark: #6ee7b7;
+  --accent-light: #0f766e;
+  --mono-bg: #23362f;
+  --mono-fg: #b7f2dc;
+  --accent-ui: var(--accent-dark);
 }
 * { box-sizing: border-box; }
 body {
@@ -105,14 +109,14 @@ textarea {
   background: #111111;
   color: #e6e6e2;
   --bg: #111111;
-  --accent: #6ee7b7;
+  --accent: var(--accent-dark);
   --ink-inverse: #111111;
 }
 .light {
   background: #f3f3ef;
   color: #111111;
   --bg: #f3f3ef;
-  --accent: #0f766e;
+  --accent: var(--accent-light);
   --ink-inverse: #f3f3ef;
 }
 .ink-black {
@@ -146,8 +150,8 @@ textarea {
 .logo { height: 56px; }
 .logo svg { height: 100%; width: auto; display: block; }
 .themed-mono {
-  background: #23362f;
-  color: #b7f2dc;
+  background: var(--mono-bg);
+  color: var(--mono-fg);
   border-radius: 50%;
   overflow: hidden;
   display: grid;
@@ -215,6 +219,24 @@ async function loadSvg(path) {
   }
 }
 
+let slotSeq = 0;
+
+function scopeSvgIds(svg, scope) {
+  if (!svg || svg.startsWith("<em")) return svg;
+  const ids = new Set([...svg.matchAll(/\bid=(["'])([^"']+)\1/g)].map((m) => m[2]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const scoped = `${scope}-${id}`;
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out
+      .replace(new RegExp(`\\bid=(["'])${esc}\\1`, "g"), `id=$1${scoped}$1`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, "g"), `url(#${scoped})`)
+      .replace(new RegExp(`((?:xlink:)?href=(["'])#)${esc}\\2`, "g"), `$1${scoped}$2`);
+  }
+  return out;
+}
+
 function iconBox(html, px, extraClass = "") {
   return `<div class="ico ${extraClass}" style="width:${px}px;height:${px}px">${html}</div>`;
 }
@@ -246,9 +268,10 @@ async function renderVariant(prefix, agent, variant) {
   ]);
 
   const hasBg = !bg.startsWith("<em");
-  const iso = hasBg
-    ? `<div class="layered"><div>${bg}</div><div>${isoRaw}</div></div>`
-    : isoRaw;
+  const hasMono = !mono.startsWith("<em");
+  const renderIso = () => hasBg
+    ? `<div class="layered"><div>${scopeSvgIds(bg, "b" + (++slotSeq))}</div><div>${scopeSvgIds(isoRaw, "i" + (++slotSeq))}</div></div>`
+    : scopeSvgIds(isoRaw, "i" + (++slotSeq));
 
   const themes = [
     ["dark", "Dark"],
@@ -259,8 +282,8 @@ async function renderVariant(prefix, agent, variant) {
 
   const themeRow = themes.map(([cls, label]) =>
     `<div class="theme ${cls}">
-      <div class="sizes">${[16, 32, 48, 128].map(px => iconBox(iso, px)).join("")}</div>
-      <div class="logo">${logo}</div>
+      <div class="sizes">${[16, 32, 48, 128].map(px => iconBox(renderIso(), px)).join("")}</div>
+      <div class="logo">${scopeSvgIds(logo, "l" + (++slotSeq))}</div>
       <small>${label}</small>
     </div>`
   ).join("");
@@ -268,23 +291,25 @@ async function renderVariant(prefix, agent, variant) {
   const masks = [["circle", "Circle"], ["squircle", "Squircle"]].map(([cls, label]) =>
     `<div class="theme dark">
       <div class="sizes">${[48, 96].map(px =>
-        `<div class="mask ${cls}" style="width:${px}px;height:${px}px">${iconBox(iso, px * 1.5)}</div>`
+        `<div class="mask ${cls}" style="width:${px}px;height:${px}px">${iconBox(renderIso(), px * 1.5)}</div>`
       ).join("")}</div>
       <small>${label} mask</small>
     </div>`
   ).join("");
 
-  const themedMono = `<div class="theme dark">
+  const themedMono = hasMono
+    ? `<div class="theme dark">
     <div class="sizes">${[48, 96].map(px =>
-      `<div class="themed-mono" style="width:${px}px;height:${px}px">${iconBox(mono, px * 1.5)}</div>`
+      `<div class="themed-mono" style="width:${px}px;height:${px}px">${iconBox(scopeSvgIds(mono, "m" + (++slotSeq)), px * 1.5)}</div>`
     ).join("")}</div>
     <small>Themed icon (mono)</small>
-  </div>`;
+  </div>`
+    : "";
 
   const tabPreview = `<div class="theme dark">
     <div class="tab-strip">
-      <div class="browser-tab dark">${iconBox(iso, 16)}<span>${escapeHtml(variant.name || variant.id)}</span></div>
-      <div class="browser-tab light">${iconBox(iso, 16)}<span>${escapeHtml(variant.name || variant.id)}</span></div>
+      <div class="browser-tab dark">${iconBox(renderIso(), 16)}<span>${escapeHtml(variant.name || variant.id)}</span></div>
+      <div class="browser-tab light">${iconBox(renderIso(), 16)}<span>${escapeHtml(variant.name || variant.id)}</span></div>
     </div>
     <small>Browser tab (16 px)</small>
   </div>`;
@@ -329,6 +354,20 @@ async function renderVariant(prefix, agent, variant) {
     statusEl.textContent = "Configuration error";
     list.innerHTML = `<p class="card">Could not load <code>rounds.json</code> next to this page (${escapeHtml(err.message)}). Copy <code>rounds.example.json</code> to <code>rounds.json</code> and serve this folder with <code>python3 -m http.server --bind 127.0.0.1</code>.</p>`;
     return;
+  }
+
+  if (config && config.theme && typeof config.theme === "object") {
+    const themeMap = {
+      accent_dark: "--accent-dark",
+      accent_light: "--accent-light",
+      mono_bg: "--mono-bg",
+      mono_fg: "--mono-fg",
+    };
+    for (const [key, prop] of Object.entries(themeMap)) {
+      if (typeof config.theme[key] === "string" && config.theme[key].trim()) {
+        document.documentElement.style.setProperty(prop, config.theme[key].trim());
+      }
+    }
   }
 
   const rounds = config && typeof config.rounds === "object" ? config.rounds : null;
