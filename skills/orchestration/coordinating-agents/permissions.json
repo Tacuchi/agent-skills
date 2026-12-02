@@ -27,13 +27,24 @@
       "id": "herdr-window",
       "type": "command",
       "tier": "low",
-      "reason": "List and arrange spaces, tabs and panes in the Herdr window.",
+      "reason": "Inspect the Herdr window and its command registry.",
       "prefixes": [
         "herdr-app --skill",
         "herdr-app commands",
         "herdr-app ls",
-        "herdr-app status",
-        "herdr-app do"
+        "herdr-app status"
+      ]
+    },
+    {
+      "id": "herdr-layout",
+      "type": "command",
+      "tier": "high",
+      "reason": "create or arrange worker panes and tabs; tab creation and pane splitting also accept a program to launch",
+      "prefixes": [
+        "herdr-app do tab.new",
+        "herdr-app do pane.split",
+        "herdr-app do tab.select",
+        "herdr-app do layout.resize"
       ]
     },
     {

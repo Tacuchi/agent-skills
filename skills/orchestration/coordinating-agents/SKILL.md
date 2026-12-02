@@ -1,11 +1,11 @@
 ---
 name: coordinating-agents
-description: "Coordinates coding agents run by a multi-agent orchestrator or agentic development environment, ADE (Herdr, Orca, Paradev, T3 Code, AgentsRoom, teamctl, Dorothy, Pylon or another): delegates bounded tasks, verifies the effective model and effort, follows states and questions, and recovers sessions without impersonating human authorizations. Use it when the person asks to coordinate, supervise, dispatch to or monitor agents in an orchestrator's panes, terminals, workers or worktrees. Not for a host's built-in subagent tool, not for choosing how to plan the work, and not for taking over a whole task and deciding its staffing yourself: the master skill covers that."
+description: "Supervises coding agents in an external orchestrator and verifies the result of each assigned task. Use when the person asks to dispatch, monitor, coordinate, answer or recover identified workers in terminals, panes, worktrees or threads, including Herdr, Orca, Paradev, T3 Code, AgentsRoom, teamctl and Dorothy. It follows task receipts, questions and restarts across a supervised run. Not for choosing how to staff a whole task or operating the host's native subagents."
 ---
 
-# Coordinating agents under an orchestrator
+# Coordinating agents
 
-This guide works on its own in any host that can drive an orchestrator through its CLI, API or MCP tools. It does not install agents, configure the host or create panes, terminals or workers by default. If the orchestrator's interface is missing, or there is no access to an authorized session, explain the precondition and stop: do not attribute started tasks or results to an agent you could not observe.
+Identify the task and the authorized worker before acting. The `master` skill can decide how to staff a whole task when available. This skill independently handles a dispatch or an existing assignment. If the interface is unavailable, report the missing access and which part remains unverified.
 
 ## Step 0 — Permissions this skill uses
 
@@ -19,100 +19,54 @@ Run this once, when the skill loads and before its other steps. It keeps the ses
 6. Tell the person the `applies` line of the result: whether the change works now or after a restart. If the command fails, say so and go on.
 7. After "Skip for now", do not run this step again in the session.
 
-## Pick the adapter
+## Identify the adapter and target
 
-1. Identify the orchestrator from the person's words and from the environment (an injected variable, a running app, a team file).
-2. Read only the reference file for that orchestrator, before the first command:
-   - Herdr, both herdr-core (`hc` with the Herdr app) and the older `herdr` multiplexer: [references/herdr.md](references/herdr.md).
-   - Orca: [references/orca.md](references/orca.md).
-   - Paradev, whose CLI is `superset`: [references/paradev.md](references/paradev.md).
-   - T3 Code, which runs agents as threads: [references/t3code.md](references/t3code.md).
-   - AgentsRoom, driven through its MCP tools: [references/agentsroom.md](references/agentsroom.md).
-   - teamctl: [references/teamctl.md](references/teamctl.md).
-   - Dorothy: [references/dorothy.md](references/dorothy.md).
-3. For any other orchestrator (Pylon, a tmux wrapper, an IDE panel), read its installed help or docs and answer every row of the primitives table below before acting. If it offers no way to read an agent's output or state, coordinate through the person: tell them what to send and ask what they see.
-4. When the orchestrator's installed help or version-matched guide differs from a reference file, the installed help wins: a reference records mappings and traps, not a complete CLI.
-5. When the observed behavior differs from the help (a split direction, the field that carries a handle, an option that times out), the observation wins: tell the person, with the version and platform, and adapt the next commands.
-6. If a coordinated agent is Claude Code, Codex or Antigravity CLI, also read [references/agent-types.md](references/agent-types.md) before relaying its questions or switching its mode.
+Use the installed version's guide or tool schema. Confirm the host from the user's request, an injected handle or the executable's provenance. Match the worker to the expected task and checkout. Never split, send to, resize or close your own pane or a pane outside the assignment.
 
-| Primitive | Establish from the help before relying on it |
+| When the worker runs in | Read before dispatching or recovering it |
 |---|---|
-| Locate | How to list sessions, panes, terminals or workers, and which handle stays stable. |
-| Start | How an agent is launched, where it runs and what "ready" means. |
-| Verify | Where the effective model, effort and permission mode are shown. |
-| Send | How a task is delivered and what the acceptance response proves. |
-| Wait | Which states exist and how to wait for one with a timeout. |
-| Read | How to read the agent's recent output or screen. |
-| Answer | How a question or permission dialog is answered: keys, a reply, or an approval command. |
-| Place | How to open another tab for the agents, cut panes in it and read their size. |
-| Isolate | Whether agents share a checkout or get a worktree each. |
-| Relocate | How to find the same agent and task again after a restart. |
+| Herdr Core or the separate Herdr TUI | [Herdr](references/herdr.md) |
+| Orca terminal, supervised worker or chat | [Orca](references/orca.md) |
+| Paradev, formerly Superset | [Paradev](references/paradev.md) |
+| T3 Code thread | [T3 Code](references/t3code.md) |
+| AgentsRoom | [AgentsRoom](references/agentsroom.md) |
+| A declared teamctl team | [teamctl](references/teamctl.md) |
+| Dorothy MCP | [Dorothy](references/dorothy.md) |
 
-## Scope and boundaries
+For another orchestrator, establish how it identifies the destination, delivers a task, shows effective settings, distinguishes waiting from failure, handles dialogs, and recovers the same assignment. Confirm the product URL when a name is shared by multiple projects. Historical geometry and input behavior apply to their measured build. When the installed help differs from a reference, the help wins; when a live observation differs from the help, the observation wins: record the platform and version. If authorized observation is impossible, ask the person for the specific missing evidence. For worked traces of the decisions below (blocked request, uncertain send, restart, model change), read [examples](references/examples.md).
 
-- Ask for the goal, the repository or working directory, the read and write limits, the agent type and the allowed effects. Read only what you need from the agent's output and from the authorized checkout; do not copy credentials, private transcripts or out-of-scope files into prompts or reports. Write only to authorized destinations, and make clear which agent will make each change. Do not make commits, publications or irreversible changes on the person's behalf.
-- Check the installed help before acting, for each operation you use. Options, agent types and model/effort gestures vary between orchestrators and versions; the agent's screen or the orchestrator's launch record confirms the effective values, not the launch argument or an assumption about the profile.
-- Identify your own pane, terminal or worker first (orchestrators usually inject its handle into your environment) and leave it out of every split, close, resize and send.
-- Keep your own tab whole: when you create panes for agents, create them in another tab, in any orchestrator. The only exception is the person asking for another placement in the current request.
-- If several agents share files or a stateful resource, agree on ownership and write order, and tell them not to use `git stash`, whose stack every worktree of the clone shares; prefer the orchestrator's per-task worktree when it has one and the person accepts it. Serialize only the stretch that needs it, with a generic mechanism suited to the context. Do not invent a global lock or manage other people's agents.
-- The person may delegate routine questions to you in writing ("answer the routine ones yourself"). A routine question touches none of the reserved effects in the next point: a step or route inside the agreed task, where to save a document within the task's destination, flow control. Answer it only when what was already agreed backs the answer: read the whole question and the earlier dialogue first, relay the answer, check its receipt and list it in your next summary to the person. A question that leaves you in doubt, or that the agreement does not settle, goes to the person.
-- When an agent offers to commit as one option among others, you may pick the option that does not commit and collect the pending commits to propose to the person at the end; never pick the option that commits.
-- A request for permission, a spend of quota/resources, a commit, a publication, an irreversible change or wider access goes back **verbatim to the person**, with its context and every visible alternative. Ask it with your host's structured question tool when it has one, otherwise as a labeled list, so that picking one option is the whole answer. Launching an agent with a permission-skipping flag, an autonomy level above the default or a remote placement is wider access too. Wait for an explicit written answer to **that** request; do not choose or press keys on their behalf, do not infer authorization from earlier instructions, and do not delegate it to the blocked agent. If the person does not answer, keep the block. Relay only the option they authorized, then check its receipt and the state that follows. A general authorization given earlier ("answer the routine ones yourself") is not the answer to **that** request. The host's permission policies still apply: if the host blocks sending keys, prompts or replies to another agent's dialog, do not look for another way; summarize for the person the question, its options and the agent's recommendation, and let them answer in the orchestrator's own interface.
-- A command the person invokes may declare, in its own published contract, that invoking it answers one of these requests for that run: the `master` skill, for example, authorizes unrestricted launches inside the task's folder and quota above a floor. Treat that invocation as the written answer for exactly the effects its contract names, in that run only. Every other reserved effect, and the same effect in a later run, goes back to the person.
+## Carry the person's scope into the assignment
 
-## Observable cycle
+Record the goal, folder, permitted writes, account, quota floor if applicable, worker and reporting destination. Use the scope already given. Assign disjoint writes, or order changes to a shared file. Worktrees still share the clone's stash. Keep sensitive data, private transcripts and unrelated output out of briefs and reports.
 
-1. **Locate.** List the orchestrator's sessions, panes, terminals or workers and find the right one; inspect it before acting if there is ambiguity. If the environment exposes a project registry (a CLI that lists projects with their folders), use it to pick the destination, and open the agent in that project's folder. Create a new pane, terminal, worker or worktree only once the destination and the layout are agreed; do not close or replace other people's. Keep the task ↔ handle relationship; do not rely only on an agent name.
-   - Open the agents in a tab other than your own, creating it once the layout is agreed, and split only there. If the orchestrator cannot open a tab from its interface, ask the person to open one; do not split your own tab instead. Where agents are threads or get a tab each from the app (T3 Code, AgentsRoom), there is nothing to split and the layout rules below do not apply.
-   - Build an agreed layout in two passes: first every pane with a plain shell, then the agents. Check the result of the first split before repeating it, because direction names vary between builds.
-   - Keep every tab even: rows of equal height and, inside each row, panes of equal width, with no pane larger than its neighbors and space left over. Use the orchestrator's size ratio or resize command when it has one. When splits only halve a pane, plan the cut order: two panes side by side; three as two on top and one full-width below; four as two rows of two; more in another tab. Measure every pane before starting the agents, while its tab is shown: a hidden tab can report stale sizes.
-   - If a create, split or close fails or times out, list the layout before retrying: the pane may exist anyway. A list taken right after a close may still show the closed pane; list again before concluding.
-   - Close only panes you created that show an idle shell prompt with nothing running.
-2. **Start.** Check the start command's help and the agent type actually available. Pass only the options its help confirms. Success means the orchestrator detected the agent and it is ready for input, not that the task has started. If the destination is busy or the type is not supported, stop and rethink the choice; do not force the process.
-   - If a usage tool is installed (such as `openusage`, which reads limits without spending them), check the remaining quota of the agent's provider before launching. A launch that would run a provider dry, a quota reset or paid credits is a spend of quota/resources.
-   - Starting the agent by typing its command into a ready shell, then waiting for its interface to be idle, is easier to observe than a create-time command option.
-   - When several agents start at once, list the panes afterwards and check the count per agent type against the agreed layout.
-3. **Verify before the handoff.** Read the agent's output and compare its banner or indicator, the effective model and effort, the permission mode, the session and the readiness with the agreed task. If you adjust model or effort through that agent's own UI, wait for it to update, read the screen again and only then confirm. A mode switch inside the agent (a planning mode, for example) can change its model or effort too: read the indicator again after any switch. If they are not shown or they differ, report the uncertainty and ask before using a different configuration.
-4. **Delegate.** Send a bounded task with goal, relative path or destination, read/write limits, expected test and stop conditions. Ask the agent to keep raising its flow decisions (route, split, save) as questions: told not to ask, an agent answers its own decisions unreviewed. An accepted send proves delivery to the orchestrator, not that the agent read, ran or finished it; a wait that does not track turns may match the end of another task if the agent was already working. Read the output again to check that it received **this** task. If receipt is uncertain, inspect before resending, to avoid duplicate instructions; use the orchestrator's idempotent retry when it has one.
-5. **Follow.** Wait for observed states with a suitable timeout, then read the output. A timeout, an unknown state or output that does not change proves neither failure nor success; record what you observed and reassess. Some orchestrators print a normal-looking result on timeout: read the field that says whether the condition was met, not the fact that something printed. A wait for one specific output signal serves that signal, not to credit the whole task; it can also match the echo of your own prompt, so wait for text that only the agent's answer can contain. With several agents, wait on them in parallel and handle each one as its wait returns.
-6. **Close the task, not the agent.** On `done` or `idle`, read the output anyway: it may hold a question, a permission or an error. Check the task's deliverable and validation against the evidence in the checkout or the agent's output. An agent that died or returned nothing produced no result: an empty list of findings from a reviewer that did not run is not a clean review. Report what is complete, what is unverified and what is pending; do not attribute to the person an approval they did not write.
+Only a specific authorization covers a reserved effect. A published command explicitly invoked by the person may already supply it for this run. Carry its exact limits forward. For example, a literal master invocation can cover local launches, quota above the agreed floor and routine answers. Its task and profile can narrow that authority. A natural-language request to orchestrate has no automatic grant. A request to observe workers covers inspection of those workers.
 
-Map the orchestrator's own state names onto these five before acting; each reference file lists its mapping. An orchestrator with no state detection yields `unknown` until you read the output.
+Return permission requests, quota spending, commits, publication, irreversible changes, remote placement or wider access to the person unless the exact effect is already covered. Show the question, its context and all alternatives, identifying the worker's recommendation as its opinion, never as the person's choice. Use the host's structured question tool when available. Wait for the person's answer to that request: do not choose or press keys for them, do not infer it from earlier instructions, and do not hand the decision to the blocked worker. Without an answer, keep the block. An answer to one request does not carry over to another that looks alike. Keep workers on the non-committing path. If the person explicitly requested a commit inside the task, the master makes it itself after verifying the evidence, with only the paths of this work, unless the profile forbids commits. Collect every other proposed commit for approval at the end. Push, tag, publish and release each require the person's decision every time.
 
-| Observed signal | Next action before reporting |
+Answer a routine question only if the person delegated such answers and the brief settles it. Relay the authorized choice through the dialog's own channel and verify receipt. Keep a multi-step answer pending until the review screen shows the choices the person made. If the host reserves the interaction for a human, or blocks sending keys or replies to another agent's dialog, do not look for another way: summarize the question and its options and direct the person to the worker's interface. Keep a record of the answers given for the next summary.
+
+## Dispatch once and establish receipt
+
+1. Bind the task to a stable identifier and destination. For an already running worker, read the current assignment and output before sending anything. A familiar name can resolve to a different process after restart.
+2. Create workers only for an agreed assignment. For visible panes, use a separate agents' tab unless the person specifies another placement. Build a visible grid in two passes, plain shells first and agents second, with the adapter's cut order; keep rows even and measure each pane while its tab is shown. After starting several agents, list the panes and check the count per agent type. A thread, hidden worker or app-created tab needs no grid. When coordinating an existing worker, leave its layout alone.
+3. Choose the least permissive mode that fits the task. Before spending quota, identify the worker's actual account and check its current applicable resources. A provider-wide maximum or stale reading cannot establish the account has room. Get the person's decision on an unknown or out-of-scope spend.
+4. For interactive Claude Code, Codex or Antigravity, read [agent types](references/agent-types.md). Confirm the effective model, effort, permission mode and task folder on the screen or launch record. Report unavailable fields. Recheck after a mode switch. For dispatch APIs that start work immediately, resolve the requested settings before creation, then inspect the receipt.
+5. Send the goal, write limits, expected validation, reporting channel and stop conditions. Ask the worker to raise its route, split and save decisions as questions: told not to ask, it answers them unreviewed. Look for a receipt or output specific to this task. A timed-out split may already have created a pane. List the layout before retrying it; a list taken right after a close may still show the closed pane, so list again before concluding. An accepted send with the previous task still displayed is an uncertain delivery. Use a durable request ID or inspect the original handle before retrying.
+
+## Decide from the worker's state
+
+Read the adapter's state mapping. Prefer its wake or delivery mechanism. With several independent workers, handle results as they arrive. A wait scoped to a terminal can return for earlier work. A regular expression can match the echoed prompt. Read the timeout field and corroborate the signal.
+
+| State | Action |
 |---|---|
-| `working` | Wait or read progress; do not interrupt or send a second uncertain instruction. |
-| `blocked` | Read the output; answer a delegated routine question yourself, otherwise take the question and its options to the person and wait for a specific authorization; confirm receipt after relaying it. |
-| `idle` | Read the output: it may be waiting on a question or the next task; check the previous result before concluding. |
-| `done` | Read the output and verify the deliverable/tests of that specific task before declaring it concluded, even when the reported outcome is a success. |
-| `unknown` | Read the output, review detection or liveness and keep the state as uncertain; do not repeat or declare success. |
+| `working` | Follow the worker's wake or wait mechanism. Preserve the outstanding assignment. |
+| `blocked` | Read the question. Resolve a delegated routine decision from the brief, or present the reserved choice to the person and wait. Confirm the resulting state. |
+| `idle` | Read the last turn for a question, error or result. Check that the turn belongs to this task. |
+| `done` | Verify the specific deliverable and its tests in the authorized checkout, including when the worker reported success. |
+| `unknown` | Inspect identity, receipt and liveness. Keep the outcome unverified while those signals are uncertain. |
 
-## Questions, restarts and recovery
+## Recover and report
 
-- On a block that is not a delegated routine question, read the full text of the request and present its alternatives to the person with the effect of each one. Do not send keys, prompts or replies to answer until you receive the explicit choice. Answer through the channel the request uses: keys for a terminal dialog, a reply for a message-bus question, an approve/deny command for an approval queue. Read the output again and, if receipt is not confirmed, keep the question pending without assuming the answer arrived. An answer sent right before a disconnection is also uncertain.
-- Relay an option the agent marks as recommended as the agent's opinion, never as the person's choice.
-- If the orchestrator can send only text, a dialog that needs other keys (Esc, Shift+Tab, arrows) cannot be answered from it: summarize the question for the person and let them answer in the orchestrator's interface.
-- Closing a pane to relaunch its agent ends the process running there: check the handle and agree on it with the person first.
-- A dialog with several tabs is read in full before taking it to the person: walk through it without choosing (navigation keys vary between agents) and read the screen again after each key, because the refresh may arrive late. When relaying authorized choices, send only when the review screen shows every answer; if one is missing, complete that tab before sending.
-- After a restart or a session change, names and handles may be lost or reassigned. Relocate with the identifier you kept and by reading the output, to check it is the expected session and task; send to one handle only, never to the old and the new one both. Do not send "continue" or repeat the task until you have checked what the instance received and what it ran; if that cannot be shown, ask the person how to recover.
-- If the handle changes, the output does not reflect the model/effort after the pause, another instance appears or the evidence contradicts the state, stop, inspect and report the uncertainty. An authorization for one question does not carry over to another, even if they look alike.
+After a disconnect, capture the latest durable task or dispatch record. Match the worker's handle, checkout and last received instruction before sending a continuation. If the handle changed, address only the verified current instance. If a prior answer might have arrived, read the state before repeating it. Keep a pending human decision tied to the original request. A dialog that needs keys a text-only send cannot deliver (Esc, Shift+Tab, arrows) goes to the person in the orchestrator's interface. Closing a pane to relaunch its agent ends the process there: agree on the handle with the person first.
 
-## Synthetic examples
-
-- **Blocked:** an agent asks "publish now? Yes / No". Take both options to the person. With the written answer "No", relay "No", read the output again to check receipt and keep the result without claiming a publication.
-- **Delegated routine:** the person said earlier "answer the routine ones yourself", and an agent asks under which of two folders to save its report. The agreed task names the destination: answer it, check receipt and list it in your next summary.
-- **General authorization:** the same person said "answer the routine ones yourself", and an agent asks to publish a package. A publication is reserved, so the earlier sentence does not answer it: summarize the request and its options, ask for the choice and, if the host blocks sending, let the person answer in the orchestrator's interface.
-- **Uncertain send:** the orchestrator accepts "review module", but the output still shows the previous task. Read again and wait for a sign of receipt; do not resend blindly or declare the review finished.
-- **Timed-out split:** a split command reports a timeout. List the layout first; if the new pane exists, use it instead of splitting again.
-- **Restart:** the agent's name no longer resolves. Find the associated handle and read its output; resume following only after identifying the instance and the last task.
-- **Model:** after selecting another variant or effort, the banner still shows the previous one. Wait and read again; until it reflects the change, do not report the new value as effective.
-- **Launch default:** the orchestrator starts agents with permissions skipped unless told otherwise. Start it with permissions enforced, or ask the person first; skipping is wider access.
-- **Finished:** `done` appears and the output reports a path and passing tests. Check that path and the test output in the authorized checkout; only then report that task as complete.
-
-## Invariants to keep in mind
-
-- An accepted send is not receipt, and a state is not a result: read the output and check the evidence.
-- Permission, quota/resources, commit, publication, irreversible changes and wider access go back verbatim to the person, one request at a time.
-- A routine question is yours to answer only when the person delegated it and what was agreed backs the answer.
-- Your own tab stays whole: the agents' panes live in another tab.
-- The effective model, effort and permission mode are the ones the agent or its launch record shows.
+Check the artifact, test result or requested observation against the success condition. A reviewer that never ran contributes no findings and leaves the review pending. Report each worker's result, evidence, unverified fields and outstanding decisions. Close only worker panes you created, once their output is collected and the shell is idle.

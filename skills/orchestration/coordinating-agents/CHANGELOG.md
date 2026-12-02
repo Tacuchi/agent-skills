@@ -1,5 +1,17 @@
 # coordinating-agents changelog
 
+## [2.0.0] — 2026-12-02
+
+- New description. It names the capability first (supervising coding agents in an external orchestrator and verifying each result), lists the hosts and ends with a negative scope: not for staffing a whole task or for the host's native subagents. A changed description makes this a major version.
+- Run authority is carried through dispatch, receipt, blocked input and recovery. Only the master makes an explicitly requested commit, after verification, unless the profile forbids commits.
+- Human authorizations. A worker's recommendation is shown as its opinion. Do not press keys for the person, infer the answer from earlier instructions or hand the decision to the blocked worker. Keep the block until the person answers; an answer does not carry over to a similar request.
+- One decision table replaces the duplicated supervision steps. Restored rules: never split, send to, resize or close your own pane or one outside the assignment; the installed help wins over a reference and a live observation wins over the help; ask workers to raise route, split and save decisions as questions.
+- New `references/examples.md` with nine synthetic traces: blocked worker, delegated routine, general authorization, uncertain send, timed-out split, restart, model, launch default and finished run.
+- Adapters. Herdr: start agents with `cd` into the folder and check `foreground.cwd`, read `status.kind`, treat child reports as reports, and record the 120 × 40 hidden-tab size, the fresh pane for relaunch and the watcher for app-created panes. Orca: ask the person before registering a folder. Also updated: Dorothy's skipped-permission startup, Paradev targeting, T3 options, AgentsRoom spawn and recovery fields, teamctl restart scope and the Codex and Claude Code question dialogs.
+- Permissions. Window access is split: reading (`herdr-app --skill`, `commands`, `ls`, `status`) is low risk; the four layout operations (`tab.new`, `pane.split`, `tab.select`, `layout.resize`) are high risk because creating a tab or pane can launch a program. Remove any broad `herdr-app do` allow rule saved earlier in the host settings by hand.
+- The permission script prints its usage and exits 0 on `--help`, `-h` or `help`; before, it reported them as a usage error.
+- In Codex, the permission question offers one write option, "Allow in this repo's Codex rules", that names `.codex/rules/agent-skills.rules`: Codex reads one rules file per repo, so the earlier "only for me" and "shared" options wrote the same file.
+
 ## [1.6.1] — 2026-11-18
 
 - Security: the low-risk permission rule now covers only `permissions.mjs check`. It covered the whole script, so an agent could also run `apply` and write allow rules the person never chose. `validate` refuses a manifest that allows the script any other way. Found by the Snyk audit on skills.sh. A broader rule saved earlier stays in the host settings until it is removed by hand.

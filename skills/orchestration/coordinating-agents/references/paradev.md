@@ -1,40 +1,21 @@
 # Paradev adapter
 
-Paradev is a desktop app that runs agents in workspaces with tabs and panes. Its CLI is `superset`, with `paradev` as an alias, and both are on the `PATH` of its own terminals. Checked against the `--help` of `superset` 2.0.8 on macOS on 2026-11-14; no command was exercised, because the CLI answered `Not logged in`. Read `superset <command> --help` before acting; the installed help wins over this file.
+Paradev, formerly Superset, ships `paradev` and the compatibility alias `superset`. Checked against the [vendor guide](https://docs.paradev.com/cli/getting-started), [CLI reference](https://docs.paradev.com/cli/cli-reference) and release desktop-v2.0.13 command definitions on 2026-12-02. Check the installed subcommand help before acting. If the CLI or an authenticated organization is unavailable, report the missing precondition.
 
-## Detect
+## Identify and place
 
-- Inside a Paradev terminal `SUPERSET_TERMINAL_ID` is set, and `SUPERSET_PANE_ID`, `SUPERSET_TAB_ID` and `SUPERSET_WORKSPACE_ID` name your own pane, tab and workspace. The names come from its shell wrappers; they were not observed in a live terminal.
-- If the CLI is missing, or it answers `Not logged in`, explain the precondition and stop: signing in with `superset auth login` is the person's step.
+Older terminal integrations named the current terminal, pane, tab and workspace with `SUPERSET_TERMINAL_ID`, `SUPERSET_PANE_ID`, `SUPERSET_TAB_ID` and `SUPERSET_WORKSPACE_ID`. Confirm those IDs before use. Inspect the authorized workspace with `paradev snapshot --workspace <w>`, `paradev panes list --workspace <w>` or `paradev terminals list --workspace <w> --local`.
 
-## Primitives
+Pane commands default to the local host and accept `--host`. For local terminal, agent and workspace operations that offer `--local`, pass it explicitly. Otherwise several of them default to cloud when the account has cloud workspaces. Creating a workspace normally creates a worktree; `--checkout local` selects the project's checkout.
 
-| Primitive | Paradev mechanism |
+| Operation | Command for the selected workspace |
 |---|---|
-| Locate | `superset snapshot` (every workspace, its terminals, the agent in each and its state, and the pane layout), `superset panes list --workspace <id>`, `superset terminals list`. |
-| Start | A plain shell in a pane, then the agent's command typed with `superset terminals send --terminal <id> --text "<command>"`. An agent session in a workspace: `superset agents create`. |
-| Verify | `superset terminals read --terminal <id>` for the banner; `superset agents explain` says why an agent shows a state. |
-| Send | `superset terminals send --terminal <id> --text "<task>"`; `--no-submit` stages the text without pressing Enter. |
-| Wait | `superset terminals send --wait --until settled\|idle\|blocked\|working --timeout <seconds>`, `superset agents wait`, or `superset terminals wait --match <regex>` for one printed signal. |
-| Read | `superset terminals read --terminal <id> --max-lines <n>`; `superset agents read` for the agent's own transcript. |
-| Answer | `superset terminals send --keys <keys>` for a dialog (a character, `esc`, `enter`, `tab`, `shift+tab`, arrows, `ctrl+<letter>`); `--text` for a text answer. |
-| Place | `superset panes new-tab --workspace <id>` opens the agents' tab; `superset panes split --pane <id> --direction right\|left\|down\|up` cuts a pane; `superset panes equalize --tab <id>` gives the panes of a tab equal space; `superset panes resize --pane <id> --ratio <0.05 to 0.95>` sets one pane's share. |
-| Isolate | A workspace checks out its branch in its own worktree by default; `--checkout local` uses the project's checkout as it is. |
-| Relocate | `superset snapshot` and `superset panes list` by the ids you kept. `superset panes close --keep-terminal` keeps a terminal running without its pane. |
+| New tab | `paradev panes new-tab --workspace <w>`; `--focus` selects it. |
+| Cut and align | `paradev panes split --workspace <w> --pane <p> --direction right` (also left, down or up). `paradev panes equalize --workspace <w> --tab <tab>` balances it. `paradev panes resize --workspace <w> --pane <p> --ratio <fraction>` takes 0.05–0.95. |
+| Start | `paradev agents create --workspace <w> --local --agent <preset> --prompt "<brief>"` starts work immediately. Keep the returned session ID for the terminal selector. For a plain shell use the targeted send below, then verify the banner. |
+| Send or answer | `paradev terminals send --workspace <w> --local --terminal <t> --text "<message>"`. Use `--no-submit` to stage text. For an authorized dialog choice, use `--keys <keys>` in place of text and inspect the new state. |
+| Read and verify | `paradev terminals read --workspace <w> --local --terminal <t> --max-lines <n>` reads the screen. `paradev agents read --workspace <w> --local --terminal <t>` reads the transcript; `paradev agents explain --workspace <w> --local --terminal <t>` explains the state. |
+| Wait | `paradev agents wait --workspace <w> --local --terminal <t> --until settled --timeout <seconds>`. A targeted send can also take `--wait --until settled`. Use `paradev terminals wait --workspace <w> --local --terminal <t> --match <regex>` for a specific output signal. |
+| Relocate or close | Re-list by workspace and saved terminal/pane ID, then check the assignment. `paradev panes close --workspace <w> --pane <p>` closes the selected pane; add `--keep-terminal` when its process should stay live. |
 
-State mapping, with the names its help uses:
-
-- `working` → `working`.
-- `blocked` → `blocked`.
-- `idle` → `idle`.
-- `settled` (finished its turn or needs input) → read the screen: it is `done` or `blocked`.
-- `starting`, `exited` or no state at all → `unknown` until you read the screen.
-
-## Traps
-
-- **Not exercised.** Every mapping above comes from the help. Check the result of the first tab, the first split and the first measurement before repeating them, and tell the person what differs.
-- **Own tab.** Never pass `$SUPERSET_PANE_ID` to `panes split`: open the agents' tab with `panes new-tab`. It is selected only with `--focus`.
-- **Even layout.** After the cuts, run `panes equalize --tab <id>`, then measure every pane: `stty size` typed into a plain shell and read back with `terminals read`.
-- **Cloud by default.** `workspaces create` and the `terminals` commands default to the cloud when the account has cloud workspaces: pass `--local`. A cloud workspace or another `--host` is a remote placement, which is wider access.
-- **A workspace created with an agent** (`workspaces create --agent <id> --prompt "<task>"`) starts work at once, with the app's defaults for permissions. Read the banner before reporting a mode.
-- **Automations and tasks.** `superset automations` and `superset tasks` schedule or assign work beyond the current run: they are the person's decisions.
+Map `working`, `blocked` and `idle` to their like-named states. On `settled`, read the output for a finished turn (`done`) or an unanswered request (`blocked`). Starting, exited or absent state is `unknown` until verified. Advanced placement and scheduled automations require the person's scope. Measure an owned visible grid in plain shells with `stty size` before launch when its size matters.
