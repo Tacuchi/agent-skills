@@ -7,13 +7,12 @@ import test from 'node:test';
 
 const root = resolve(import.meta.dirname, '..');
 const offers = [
-  ['design', 'ui-authoring'],
   ['architecture', 'system-diagrams'],
   ['data', 'sql-authoring'],
 ];
-const versionBySlug = { 'ui-authoring': '3.0.0', 'system-diagrams': '2.0.0', 'sql-authoring': '2.1.0' };
+const versionBySlug = { 'system-diagrams': '3.0.0', 'sql-authoring': '2.2.0' };
+const offerOf = (slug) => offers.find(([, name]) => name === slug);
 const referenceBySlug = {
-  'ui-authoring': 'journeys-and-screens.md',
   'system-diagrams': 'c4-and-engines.md',
   'sql-authoring': 'dialect-and-migrations.md',
 };
@@ -81,14 +80,10 @@ test('each offer is acquired alone with its links, owner, history and license', 
 });
 
 test('the references hold concrete technique for each domain and keep their limits', (t) => {
-  const ui = copyOffer(t, ...offers[0]);
-  const diagrams = copyOffer(t, ...offers[1]);
-  const sql = copyOffer(t, ...offers[2]);
-  const uiDetails = readFileSync(join(ui.target, 'references', referenceBySlug['ui-authoring']), 'utf8');
+  const diagrams = copyOffer(t, ...offerOf('system-diagrams'));
+  const sql = copyOffer(t, ...offerOf('sql-authoring'));
   const c4Details = readFileSync(join(diagrams.target, 'references', referenceBySlug['system-diagrams']), 'utf8');
   const sqlDetails = readFileSync(join(sql.target, 'references', referenceBySlug['sql-authoring']), 'utf8');
-  assert.match(uiDetails, /journey[\s\S]*screen[\s\S]*state/i);
-  assert.match(uiDetails, /focus[\s\S]*keyboard|keyboard[\s\S]*focus/i);
   assert.match(c4Details, /C4Context[\s\S]*C4Container[\s\S]*C4Component/);
   assert.match(c4Details, /Structurizr DSL[\s\S]*workspace\s+"/);
   assert.match(c4Details, /mermaid\.ink[\s\S]*explicit consent/i);
@@ -115,14 +110,9 @@ test('three paths and own names do not collide when one offer is acquired in iso
   }
 });
 
-test('the UI needs an approved destination and protects sensitive sources; diagrams send no data by default; SQL runs no mutation through any channel', (t) => {
-  const ui = copyOffer(t, ...offers[0]).skill;
-  const diagrams = copyOffer(t, ...offers[1]).skill;
-  const sql = copyOffer(t, ...offers[2]).skill;
-  assert.match(ui, /Agree on the output path before creating or changing files/);
-  assert.match(ui, /With no approved destination, present the draft in the conversation/);
-  assert.match(ui, /do not publish or copy personal data, secrets/);
-  assert.match(ui, /focus.*labels.*contrast/);
+test('diagrams send no data by default; SQL runs no mutation through any channel', (t) => {
+  const diagrams = copyOffer(t, ...offerOf('system-diagrams')).skill;
+  const sql = copyOffer(t, ...offerOf('sql-authoring')).skill;
   assert.match(diagrams, /Do not send code, data or the diagram to renderers, APIs or external links without explicit consent/);
   assert.match(diagrams, /If none exists, deliver the readable source.*do not use a remote service as a fallback/s);
   assert.match(diagrams, /concrete sources for important edges/);
@@ -132,7 +122,7 @@ test('the UI needs an approved destination and protects sensitive sources; diagr
 });
 
 test('sql-authoring 2.0.0 carries the generic PostgreSQL rules without a universal transaction or a naming layer', (t) => {
-  const { target, skill } = copyOffer(t, ...offers[2]);
+  const { target, skill } = copyOffer(t, ...offerOf('sql-authoring'));
   const details = readFileSync(join(target, 'references', referenceBySlug['sql-authoring']), 'utf8');
   const at = details.indexOf('\n## PostgreSQL\n');
   assert.notEqual(at, -1, 'PostgreSQL section present');
@@ -209,6 +199,7 @@ test('every offer directory is a standalone, licensed, versioned and clean skill
       const text = description.startsWith('"') ? JSON.parse(description) : description;
       assert.ok(description.startsWith('"') || !description.includes(': '), `${slug}: an unquoted description holds no ": "`);
       assert.ok(text.length <= 1024, `${slug}: description fits the 1024-character limit (${text.length})`);
+      assert.doesNotMatch(text, /[<>]/, `${slug}: no angle brackets in the description (Claude Code shows them as &lt; and &gt;)`);
       assert.ok(slug.length <= 64, `${slug}: name fits the 64-character limit`);
       assert.match(readFileSync(join(target, 'LICENSE'), 'utf8'), /MIT License[\s\S]*Tacuchi/);
       const version = /^## \[(\d+\.\d+\.\d+)\]/m.exec(readFileSync(join(target, 'CHANGELOG.md'), 'utf8'))?.[1];
@@ -273,7 +264,7 @@ const PERMISSION_SKILLS = [
   ['documentation', 'project-docs'],
   ['engineering', 'github-workflows'],
 ];
-const GIT_READ = ['git status', 'git diff', 'git log', 'git branch --show-current'];
+const GIT_READ = ['git status', 'git diff', 'git log', 'git branch --show-current', 'git rev-parse', 'git ls-files', 'git show', 'git merge-base', 'git grep'];
 const permissionsOf = (domain, slug) => JSON.parse(readFileSync(join(root, 'skills', domain, slug, 'permissions.json'), 'utf8'));
 const prefixes = (manifest, tier) => manifest.needs.filter((need) => !tier || need.tier === tier).flatMap((need) => need.prefixes ?? []);
 
@@ -333,15 +324,17 @@ test('each skill declares the needs its steps use, with git read-only and unrest
   }
   const testing = permissionsOf('engineering', 'software-testing');
   assert.deepEqual(prefixes(testing, 'high'), []);
-  for (const wrapper of ['./mvnw test', './gradlew', 'npm test']) assert.ok(prefixes(testing, 'low').includes(wrapper), wrapper);
+  for (const wrapper of ['./mvnw test', './gradlew test', 'npm test']) assert.ok(prefixes(testing, 'low').includes(wrapper), wrapper);
+  assert.ok(!prefixes(testing, 'low').some((p) => ['./gradlew', './mvnw'].includes(p)), 'software-testing: no low rule allows every task of a build wrapper');
   for (const slug of ['master', 'coordinating-agents']) {
     const manifest = permissionsOf('orchestration', slug);
-    // Agents are launched by typing their command into a terminal, so whatever types is high risk.
-    assert.deepEqual(prefixes(manifest, 'high'), ['hc send', 'hc keys', 'hc run']);
-    for (const read of ['hc get', 'hc read', 'hc wait', 'herdr-app do', 'openusage']) assert.ok(prefixes(manifest, 'low').includes(read), `${slug}: ${read}`);
+    // Agents are launched by typing their command into a terminal, and a new tab or pane can start a program, so both are high risk.
+    assert.deepEqual(prefixes(manifest, 'high'), ['herdr-app do tab.new', 'herdr-app do pane.split', 'herdr-app do tab.select', 'herdr-app do layout.resize', 'hc send', 'hc keys', 'hc run']);
+    for (const read of ['hc get', 'hc read', 'hc wait', 'herdr-app --skill', 'herdr-app commands', 'herdr-app ls', 'herdr-app status', 'openusage']) assert.ok(prefixes(manifest, 'low').includes(read), `${slug}: ${read}`);
     assert.ok(!prefixes(manifest, 'low').some((p) => p === 'hc' || p.startsWith('hc send')), `${slug}: no low rule covers typing into terminals`);
+    assert.ok(!prefixes(manifest, 'low').some((p) => p.startsWith('herdr-app do')), `${slug}: no low rule changes the window`);
+    assert.ok(![...prefixes(manifest, 'low'), ...prefixes(manifest, 'high')].some((p) => p.startsWith('curl')), `${slug}: no download grant`);
   }
-  assert.ok(prefixes(permissionsOf('orchestration', 'master'), 'low').includes('curl -s https://models.dev/api.json'));
   const tools = permissionsOf('agents', 'creating-tools');
   assert.deepEqual(prefixes(tools, 'low'), ['node {skill_dir}/scripts/permissions.mjs check', 'node {skill_dir}/scripts/scaffold-tool.mjs']);
   assert.deepEqual(prefixes(tools, 'high'), ['node {skill_dir}/scripts/record-run.mjs']);
@@ -373,7 +366,7 @@ test('git-conventions tells what a push starts before pushing and checks what ra
   const skill = readFileSync(join(dir, 'SKILL.md'), 'utf8');
   for (const piece of ['### What a push starts', '[skip ci]', 'gh run list', 'Never push to find out']) assert.ok(skill.includes(piece), piece);
   assert.ok(skill.indexOf('### What a push starts') < skill.indexOf('### Commands that mislead'), 'the rule comes before the list of traps');
-  assert.match(readFileSync(join(dir, 'CHANGELOG.md'), 'utf8'), /^# git-conventions changelog\n\n## \[1\.3\.1\]/);
+  assert.match(readFileSync(join(dir, 'CHANGELOG.md'), 'utf8'), /^# git-conventions changelog\n\n## \[2\.0\.0\]/);
   assert.ok(prefixes(permissionsOf('git', 'git-conventions'), 'low').includes('gh run list'));
 });
 
@@ -391,9 +384,10 @@ test('github-workflows names its six commands, its fixed rules and every file it
   for (const folder of ['references', 'assets']) {
     for (const name of readdirSync(join(dir, folder))) assert.ok(linked.has(`${folder}/${name}`), `${folder}/${name} is linked from the skill`);
   }
-  // The operations script is the only high-risk need, and reading runs is low risk.
+  // Deploy and rollback are the only high-risk needs; status and reading runs are low risk.
   const manifest = permissionsOf('engineering', 'github-workflows');
-  assert.deepEqual(prefixes(manifest, 'high'), ['node {skill_dir}/scripts/ops.mjs']);
+  assert.deepEqual(prefixes(manifest, 'high'), ['node {skill_dir}/scripts/ops.mjs deploy', 'node {skill_dir}/scripts/ops.mjs rollback']);
+  assert.ok(prefixes(manifest, 'low').includes('node {skill_dir}/scripts/ops.mjs status'), 'status is low risk');
   for (const read of ['gh run list', 'gh run view']) assert.ok(prefixes(manifest, 'low').includes(read), read);
 });
 
