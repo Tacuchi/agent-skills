@@ -1,5 +1,17 @@
 # creating-tools changelog
 
+## [2.0.0] — 2026-12-02
+
+- The `description` is rewritten in 437 characters, without angle brackets: Claude Code showed `docs/tools/<tool>/` as `&lt;tool&gt;`. The pointers to other skills move to the body. A changed description is a major version.
+- Fix: two runs in the same second shared one folder, and the second overwrote `command.txt` and `run.log` of the first. A run folder now carries milliseconds and gets a `-2`, `-3` suffix if the name exists; it is never reused. A test covers two back-to-back runs.
+- Privacy: `scaffold-tool.mjs` writes `docs/tools/[tool]/.gitignore` with `runs/` and `output/`, because a run records every argument and every line the command printed. The skill says to pass secrets through environment variables.
+- `record-run.mjs` names `run.log` in its last message, and the skill says to read it: the command's output goes only there.
+- The Windows claim is corrected: `.cmd` tools are wrapped as `cmd /c [tool]`, and `output/latest` needs symlink rights.
+- New `references/operations.md`, loaded before writing any script: the output decision (inline, tool, operator script), promoting the second script for the same task, the language picked from where the code runs with its operating-system traps, and the operation profile (no mode is plan; apply is dry run, typed confirmation, backup, apply, verify; verify exits 0, 2 or 1; rollback of one named run; a secret arrives by file, never as an argument). `SKILL.md` gains a short pointer section; the `description` does not change.
+- The shell-hygiene, git and database sections shrink to four lines; the detail belongs to the skills they name.
+- The permission script prints its usage and exits 0 on `--help`, `-h` or `help`; before, it reported them as a usage error.
+- In Codex, the permission question offers one write option, "Allow in this repo's Codex rules", that names `.codex/rules/agent-skills.rules`: Codex reads one rules file per repo, so the earlier "only for me" and "shared" options wrote the same file.
+
 ## [1.1.1] — 2026-11-18
 
 - Security: the low-risk permission rule now covers only `permissions.mjs check`. It covered the whole script, so an agent could also run `apply` and write allow rules the person never chose. `validate` refuses a manifest that allows the script any other way. Found by the Snyk audit on skills.sh. A broader rule saved earlier stays in the host settings until it is removed by hand.

@@ -1,6 +1,6 @@
 ---
 name: creating-tools
-description: "Use when authoring an auxiliary developer tool — a one-off automation, data generator, migration helper, scaffolder, seed/fixture script, CI/CD helper, or reusable config — i.e. support tooling that is NOT product business logic; also whenever such a tool's runs, logs, or outputs need a consistent home. Creates and organizes the tool under docs/tools/<tool>/ with a README, the code (or a pointer to it in a source repo), timestamped run logs (runs/<ts>/), and results (output/), and creates docs/tools if missing. Stack-agnostic; works in any repo. Ships scaffold-tool and record-run scripts. For the tool's code quality, the `coding-standards` skill (and the matching stack skill) helps if available; for safe commits, the `git-conventions` skill if available; for the README prose, the `technical-writing` skill if available; for secrets or SQL, the `security-practices` skill if available — DB mutations are never run inline (SQL goes to a versioned script the user applies)."
+description: "Creates and organizes auxiliary developer tools — one-off scripts, seeders, fixture and migration helpers, CI helpers, scaffolders, config templates — under docs/tools/[tool]/ with a README, timestamped run logs and outputs. Use when writing such a support script, or when its runs, logs and outputs need a consistent home in any repository; it ships a scaffolder and a run recorder. Not for product business logic, nor for agent skills."
 ---
 
 # creating-tools — Authoring and organizing auxiliary tools
@@ -33,7 +33,16 @@ A **tool** is a support artifact, never business logic of the final product:
 - Generators/scaffolders for repetitive tasks.
 - Reusable configs (environment templates, test fixtures).
 
-If the artifact is product business logic → **it is not a tool** (this skill does not apply).
+If the artifact is product business logic → **it is not a tool** (this skill does not apply). An agent skill is not a tool either: the `authoring-skills` skill, if available, covers it.
+
+### Before writing a script: output, language, operation
+
+Read [references/operations.md](references/operations.md) before writing any script. It holds:
+
+- the output decision: a one-off chain runs inline, a task that repeats becomes a tool, a remote change a person must run becomes an operator script;
+- promote the second script: search for an existing one first, and a second script for the same task becomes a tool;
+- the language picked from where the code runs, with the operating-system traps;
+- the operation profile: no mode is plan; apply is dry run, typed confirmation word, backup, apply, verify; verify exits `0`, `2` or `1`; rollback restores one named run; a secret arrives by file, never as an argument.
 
 ### On-disk structure — `docs/tools/<tool>/`
 
@@ -44,9 +53,10 @@ docs/tools/
 ├── README.md                      # tool index (table)
 └── <tool-slug>/
     ├── README.md                  # the tool's contract (see assets/README.template.md)
+    ├── .gitignore                 # keeps runs/ and output/ out of git
     ├── <code>                     # only if the tool is self-contained
     ├── runs/                       # one run = one immutable folder
-    │   └── <YYYY-MM-DD_HH-MM-SS>/
+    │   └── <YYYY-MM-DD_HH-MM-SS-mmm>/
     │       ├── command.txt         # exact command + args + exit_code
     │       ├── run.log             # captured stdout/stderr
     │       └── output/             # results of THAT run
@@ -54,7 +64,8 @@ docs/tools/
         └── latest -> ../runs/<latest>/output
 ```
 
-- **`runs/` is immutable**: every execution creates its timestamped folder; never overwritten. `output/latest` points at the most recent one.
+- **`runs/` is immutable**: every execution creates its own timestamped folder, down to the millisecond, with a `-2` suffix if the name exists; never overwritten. `output/latest` points at the most recent one.
+- **`runs/` and `output/` stay out of git** unless the person chooses otherwise: the scaffolder writes a `.gitignore` for both. Pass secrets through environment variables, never as arguments: `command.txt` records every argument.
 
 ### Where does the code live? Two models (the README declares it)
 
@@ -68,7 +79,7 @@ docs/tools/
 1. **Create** the structure: `node scaffold-tool.mjs <slug>` → creates `docs/tools/<slug>/` + `runs/` + `output/` + `README.md` from the template (and `docs/tools` if missing; never clobbers an already-edited README).
 2. **Write** the tool's code (in the source repo, or self-contained) — following the `coding-standards` skill and the stack skill, if available.
 3. **Document** the README: purpose, usage, parameters, inputs/outputs, dependencies, examples.
-4. **Run** via `node record-run.mjs <slug> -- <cmd…>` → archives `runs/<ts>/{command.txt, run.log, output/}` and moves `output/latest`.
+4. **Run** via `node record-run.mjs <slug> -- <cmd…>` → archives `runs/<ts>/{command.txt, run.log, output/}` and moves `output/latest`; then read `runs/<ts>/run.log`: the script prints only the run folder and exit code.
 5. **Register** the tool in the `docs/tools/README.md` index (the scaffolder does it).
 
 ### Bundled scripts (prefer them over regenerating by hand)
@@ -76,24 +87,16 @@ docs/tools/
 - **`node scripts/scaffold-tool.mjs <slug> [--type T] [--repo ALIAS] [--path REL]`** — creates the idempotent structure + the README from `assets/README.template.md`. Run `--help` for the flags.
 - **`node scripts/record-run.mjs <slug> -- <cmd> [args…]`** — runs the command, captures `command.txt` + `run.log` + `output/` under `runs/<ts>/`, exports `RUN_OUTPUT_DIR` (absolute) so the tool writes there, and updates `output/latest`.
 
-> Single-source Node (no deps): they run identically on native Windows, macOS and Linux — always invoked with `node` (no bash dependency).
+> The scripts need only Node, always invoked with `node` (no bash dependency). On Windows, wrap `.cmd` tools as `cmd /c <tool>`, and `output/latest` needs symlink rights (Developer Mode); without them read the newest folder in `runs/`.
 
 Run them as `node <skill dir>/scripts/<script>.mjs`, with the absolute folder of this `SKILL.md`: that is the form the rules of step 0 allow.
 
-### Self-contained tools: declare dependencies
+### Dependencies, git and the database
 
-A tool that fails silently for a missing binary is worse than no tool. Check dependencies at start:
-
-```bash
-command -v jq >/dev/null 2>&1 || { echo "jq required: brew install jq" >&2; exit 1; }
-```
-
-Shell: `set -euo pipefail`, quoted variables, shellcheck-friendly. Other languages: follow the stack skill (explicit types, explicit error handling, docstring/Javadoc on the public surface).
-
-### Git and DB
-
-- **Git-safe** (the `git-conventions` skill, if available, has the detail): verify the expected branch before writing; propose the commit; never `push`/`--amend`/`--no-verify`. If the tool modifies an existing file, read it whole first.
-- **DB** (the `security-practices` and `sql-authoring` skills, if available, have the detail): a tool may **generate** a `.sql`, but it **never executes it** against the DB (mutations go to a versioned script the user applies; DB via MCP = read-only).
+- A self-contained tool checks its required binaries at start and fails with a message that names the missing one.
+- Follow the stack's coding rules for the tool's code; the `coding-standards` skill helps if available, and the `git-conventions` skill for commits.
+- A tool may **generate** a `.sql`, but it **never executes it** against a database: mutations go to a versioned script the person applies. The `security-practices` and `sql-authoring` skills, if available, have the detail.
+- For the README prose, the `technical-writing` skill helps if available.
 
 ## Output
 

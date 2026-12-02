@@ -79,6 +79,13 @@ const toolDir = join(docsDir, slug);
 mkdirSync(join(toolDir, "runs"), { recursive: true }); // creates docs/tools if missing
 mkdirSync(join(toolDir, "output"), { recursive: true });
 
+// runs/ and output/ hold every argument and every line a run printed: keep them out of git.
+const ignore = join(toolDir, ".gitignore");
+if (!existsSync(ignore)) {
+  writeFileSync(ignore, "# Run logs and outputs can hold secrets or personal data: never commit them.\nruns/\noutput/\n");
+  process.stdout.write(`created: ${ignore}\n`);
+}
+
 const readme = join(toolDir, "README.md");
 if (existsSync(readme)) {
   process.stderr.write(`preserved: ${readme} already exists (not overwritten)\n`);
