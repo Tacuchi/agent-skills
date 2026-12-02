@@ -14,12 +14,17 @@
       "id": "git-read",
       "type": "command",
       "tier": "low",
-      "reason": "Read the state, changes, history and current branch of the repository.",
+      "reason": "Read the state, changes, history, refs, index stages and current branch of the repository.",
       "prefixes": [
         "git status",
         "git diff",
         "git log",
-        "git branch --show-current"
+        "git branch --show-current",
+        "git rev-parse",
+        "git ls-files",
+        "git show",
+        "git merge-base",
+        "git grep"
       ]
     },
     {

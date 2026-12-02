@@ -1,5 +1,19 @@
 # git-conventions changelog
 
+## [2.0.0] — 2026-12-02
+
+- Breaking: the description is shorter and names the job, its triggers and its negative scope; the pointers to other offers moved into the body.
+- `--force` is one rule: a bare `--force` on push is always forbidden, and `--force-with-lease` needs an explicit request on a branch nobody else uses. The description and the list no longer disagree.
+- The list of operations that wait for an explicit request is no longer closed: it covers any command that discards work, deletes a ref, rewrites history or changes a remote, and names `git branch -D`, `git push --delete`, `git restore <path>`, `git checkout -- <path>`, `git stash drop|clear`, `git worktree remove --force`, `git update-ref -d`, `git filter-repo` and `git reflog expire`.
+- An explicit request that names the commit ("commit this") is the approval: the agent commits this work's paths with the pathspec form and reports paths and message in the same answer. It proposes and waits only when nothing asked for the commit or the scope is open (someone else's changes, files that may hold secrets or personal data, an "everything" that would sweep unrelated work). Branch and hooks are verified either way.
+- A plan, workflow or subagent skill that schedules a commit per task is not the person's request. Push, amend, force and history rewrites keep needing their own request.
+- The trailer rule names the host setting that enforces it in Claude Code (`attribution`).
+- A message body or trailers are allowed when the repository's documented convention requires them, such as `Signed-off-by` for DCO; `Co-Authored-By` and model signatures stay forbidden.
+- A path staged only in part is committed from the index, not with a pathspec that would take the whole working-tree file.
+- Declared needs add read-only `git rev-parse`, `git ls-files`, `git show`, `git merge-base` and `git grep`.
+- The permission script prints its usage and exits 0 on `--help`, `-h` or `help`; before, it reported them as a usage error.
+- In Codex, the permission question offers one write option, "Allow in this repo's Codex rules", that names `.codex/rules/agent-skills.rules`: Codex reads one rules file per repo, so the earlier "only for me" and "shared" options wrote the same file.
+
 ## [1.3.1] — 2026-11-18
 
 - Security: the low-risk permission rule now covers only `permissions.mjs check`. It covered the whole script, so an agent could also run `apply` and write allow rules the person never chose. `validate` refuses a manifest that allows the script any other way. Found by the Snyk audit on skills.sh. A broader rule saved earlier stays in the host settings until it is removed by hand.

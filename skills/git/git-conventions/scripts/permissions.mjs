@@ -9,6 +9,7 @@
 //   node permissions.mjs apply    --host claude|codex --scope local|shared --ids a,b [--root DIR] [--manifest FILE]
 //   node permissions.mjs apply    --dont-ask --ids a,b [--root DIR] [--manifest FILE]
 //   node permissions.mjs validate [--manifest FILE]
+//   node permissions.mjs --help   (also -h or help: prints the usage, exit 0)
 //
 // Output is JSON on stdout. Exit 0 on a handled outcome, 2 on bad usage or an invalid manifest.
 
@@ -24,6 +25,8 @@ const SHELL_META = /[;&|`$<>*\\"'\n]/;
 const STATE_DIR = '.agent-skills';
 const STATE_FILE = 'permissions-state.json';
 const CODEX_RULES = 'agent-skills.rules';
+
+const USAGE = 'usage: permissions.mjs check|apply|validate|help [--root DIR] [--host claude|codex|agy] [--scope local|shared] [--ids a,b] [--dont-ask] [--manifest FILE]';
 
 class UsageError extends Error {}
 
@@ -351,7 +354,6 @@ function invocation(manifest, where) {
 function questions(host, report, manifest, where) {
   if (host === 'agy' || (host === 'codex' && !report.trusted)) return [];
   const base = invocation(manifest, where);
-  const sharedNote = host === 'codex' ? ' Codex has one rules file in the repo; it is shared once someone commits it.' : '';
   const out = [];
   for (const tier of TIERS) {
     const needs = report.missing.filter((need) => need.tier === tier);
@@ -360,24 +362,32 @@ function questions(host, report, manifest, where) {
     const list = needs.map((need) => `${need.uses.join(', ')} (${need.reason})`).join('; ');
     const write = (scope) => `${base} --host ${host} --scope ${scope} --ids ${ids}`;
     const dontAsk = { label: "Don't ask again in this repo", description: 'Writes no rule and keeps this choice in a local file that git ignores; later checks in this repo skip these needs.', command: `${base} --dont-ask --ids ${ids}` };
+    const skip = { label: 'Skip for now', description: 'Writes nothing; the host keeps asking each time during this session.', command: null };
+    const askEveryTime = { label: 'Ask every time', recommended: true, description: 'Writes nothing; the host asks you before each use.', command: null };
+    // Codex reads one rules file per repo, so it gets one write option that names that file.
+    const codexWrite = (recommended) => ({
+      label: "Allow in this repo's Codex rules", ...(recommended ? { recommended: true } : {}),
+      description: "Adds the rules to .codex/rules/agent-skills.rules at the repo's git root. Codex has no personal file per repo: anyone who gets this file through a commit gets the rules too.",
+      command: write('shared'),
+    });
     out.push(tier === 'low'
       ? {
         tier, ids: needs.map((need) => need.id),
         text: `${manifest.skill} will run commands that are not allowed yet in this repo: ${list}. Allow them to avoid prompts during the session?`,
-        options: [
-          { label: 'Only for me in this repo', recommended: true, description: `Adds the rules to your personal settings of this repo.${sharedNote}`, command: write('local') },
-          { label: 'Shared in this repo', description: `Adds the rules to the settings that everyone in this repo gets when committed.${sharedNote}`, command: write('shared') },
-          { label: 'Skip for now', description: 'Writes nothing; the host keeps asking each time during this session.', command: null },
+        options: host === 'codex' ? [codexWrite(true), skip, dontAsk] : [
+          { label: 'Only for me in this repo', recommended: true, description: 'Adds the rules to your personal settings of this repo.', command: write('local') },
+          { label: 'Shared in this repo', description: 'Adds the rules to the settings that everyone in this repo gets when committed.', command: write('shared') },
+          skip,
           dontAsk,
         ],
       }
       : {
         tier, ids: needs.map((need) => need.id),
         text: `High risk: ${manifest.skill} can also ${list}. Allowing this lets it run without the host asking you each time. Keep asking?`,
-        options: [
-          { label: 'Ask every time', recommended: true, description: 'Writes nothing; the host asks you before each use.', command: null },
-          { label: 'Allow only for me in this repo', description: `Adds the rules to your personal settings of this repo; the host stops asking.${sharedNote}`, command: write('local') },
-          { label: 'Allow shared in this repo', description: `Adds the rules to the settings everyone in this repo gets when committed.${sharedNote}`, command: write('shared') },
+        options: host === 'codex' ? [askEveryTime, codexWrite(false), dontAsk] : [
+          askEveryTime,
+          { label: 'Allow only for me in this repo', description: 'Adds the rules to your personal settings of this repo; the host stops asking.', command: write('local') },
+          { label: 'Allow shared in this repo', description: 'Adds the rules to the settings everyone in this repo gets when committed.', command: write('shared') },
           dontAsk,
         ],
       });
@@ -471,13 +481,17 @@ function apply(options) {
 // --- main -------------------------------------------------------------------
 
 function main() {
+  if (['--help', '-h', 'help'].includes(process.argv[2])) {
+    process.stdout.write(`${JSON.stringify({ usage: USAGE }, null, 2)}\n`);
+    return;
+  }
   try {
     const { command, options } = parseArgs(process.argv.slice(2));
     let result;
     if (command === 'check') result = check(options);
     else if (command === 'apply') result = apply(options);
     else if (command === 'validate') result = { valid: true, skill: loadManifest(options).skill };
-    else fail('usage: permissions.mjs check|apply|validate [--root DIR] [--host claude|codex|agy] [--scope local|shared] [--ids a,b] [--dont-ask] [--manifest FILE]');
+    else fail(USAGE);
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
