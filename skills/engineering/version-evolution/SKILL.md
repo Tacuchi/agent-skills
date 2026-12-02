@@ -23,8 +23,9 @@ Use these terms consistently:
    - Java/Spring: parent or plugin versions, build JDK, source/bytecode target, application runtime
      JDK and vendor, Maven/Gradle wrapper and imported BOMs.
    - Angular/Node: Angular core and CLI, `engines`, TypeScript, RxJS, `packageManager`, lockfile and builders.
-   - Delivery: Docker base image, build container, Jenkins process JDK, Kubernetes agent and production runtime.
-     Keep the Jenkins controller/agent Java separate from the JDK used inside the build.
+   - Delivery: Docker base image, build container, CI runner or agent (its own runtime, e.g. the Jenkins
+     controller JDK or the GitHub Actions runner's Node), container platform and production runtime.
+     Keep the CI runner's own runtime separate from the JDK or Node used inside the build.
 2. Treat the current baseline as the compatibility contract for ordinary feature and fix work.
 3. Treat a new target as a team decision, never as a value inferred from another repository.
 4. Report an unsupported current baseline as debt with the smallest safe migration increment.
@@ -46,7 +47,7 @@ For a new project or an explicit migration:
 4. Verify the complete compatibility set before editing:
    - Java ↔ Spring Boot ↔ Spring Cloud ↔ springdoc ↔ third-party libraries.
    - Angular ↔ Angular CLI ↔ Node.js ↔ TypeScript ↔ RxJS ↔ installed UI libraries.
-   - Build JDK/Node ↔ runtime image ↔ Jenkins agent ↔ Kubernetes base distribution.
+   - Build JDK/Node ↔ runtime image ↔ CI runner or agent ↔ container platform base distribution.
 5. Resolve and pin the top-level decisions: parent/framework, BOM, toolchain, non-managed direct
    dependencies and immutable build/runtime images. Let a BOM manage its transitives and regenerate
    the lockfile; do not override every transitive dependency manually.
@@ -58,6 +59,9 @@ For a new project or an explicit migration:
 ## Migrate incrementally
 
 - Follow the vendor-supported upgrade path; Angular majors advance one at a time with `ng update`.
+- Prefer the vendor's or a maintained codemod for mechanical steps and review its diff: `ng update` for
+  Angular, OpenRewrite recipes for Java/Spring (e.g. `UpgradeSpringBoot_4_0`, `EnableLombokAnnotationProcessor`,
+  `AddMockitoJavaAgentToMavenSurefirePlugin`), and Renovate or Dependabot for keeping pinned versions current.
 - Choose the order from compatibility evidence. Build JDK, bytecode target, application runtime,
   framework/BOM, namespace/API migration and optional libraries are independent axes, not a fixed sequence.
 - Apply migrations from legacy Java/Jakarta EE `javax.*` APIs to their `jakarta.*` equivalents only
@@ -94,7 +98,7 @@ Use one row per independently upgradeable axis:
 | Spring Boot | `<declared line>` | `<supported target>` | Support policy and Cloud train mapping | Follow official checkpoints; isolate required namespace/API changes |
 
 The versions above illustrate the format only. Resolve live targets from official sources.
-Give build JDK, bytecode target, application runtime and Jenkins process JDK separate rows whenever
+Give build JDK, bytecode target, application runtime and the CI runner's own runtime separate rows whenever
 they differ. Link the official source, record the consultation date and distinguish OSS from
 commercial support. If official sources conflict, report the decision as inconclusive and run an
 isolated compatibility probe; never resolve the conflict from a blog example or `latest` tag.

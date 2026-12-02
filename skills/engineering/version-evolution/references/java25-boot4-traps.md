@@ -17,6 +17,9 @@ because the framework has no `com.fasterxml.jackson.databind.ObjectMapper` bean 
 - Inject and import `tools.jackson.databind.ObjectMapper` / `JsonNode`.
 - Keep `com.fasterxml.jackson.annotation.*` for `@JsonInclude`, `@JsonFormat` and the rest.
 - Audit every `ObjectMapper` injection point before the first run. A compiling import proves nothing.
+- Bridge, if the increment must stay small: the classic starters (`spring-boot-starter-classic`,
+  `spring-boot-starter-test-classic`) and the Jackson 2 module (`spring-boot-jackson2`). Record them as
+  temporary bridges to remove (see "Remove temporary compatibility bridges" in the skill).
 
 ## The Logback exclusion must target `spring-boot-starter`
 
@@ -37,8 +40,8 @@ IDE rather than a missing dependency.
 ## Coupled libraries that fall outside the Boot BOM
 
 - springdoc's Boot 4 line is not managed by the Boot BOM. Pin its version explicitly.
-- Spring Cloud now ships a Boot 4 train in its `2025.1.x` line (checked 2026-09-19: `2025.1.2`
-  covers Boot 4.0.x and 4.1.x). It had none when this service migrated, and that gap is what makes
+- Spring Cloud now ships a Boot 4 train in its `2025.1.x` line: it covers Boot 4.0.x and, from
+  `2025.1.2`, Boot 4.1.x (checked 2026-12-02). It had none when this service migrated, and that gap is what makes
   the trap worth keeping: **re-resolve the train at migration time** rather than reusing the answer
   from the previous increment — "there is no train" ages into a false blocker. A service that does
   not need Spring Cloud still carries **no** block at all, rather than one that cannot resolve.
