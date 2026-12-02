@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -553,4 +554,12 @@ test('guides: a line citation inside a guide warns, because only the appendix is
   assert.equal(found[0].level, 'warning');
   assert.equal(found[0].file, 'docs/setup.md');
   assert.match(found[0].message, /Expected no line citations in a guide; received 2\./);
+});
+
+test('--help prints the options and the exit codes and exits 0', () => {
+  const checker = join(import.meta.dirname, '..', 'skills', 'documentation', 'project-docs', 'scripts', 'check.mjs');
+  const result = spawnSync(process.execPath, [checker, '--help'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  for (const option of ['--repo', '--json', '--private-terms', '--preflight', '--repin', '--reviewed', '--date']) assert.ok(result.stdout.includes(option), option);
+  assert.match(result.stdout, /Exit codes: 0 clean/);
 });

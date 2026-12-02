@@ -32,12 +32,22 @@
       "id": "git-read",
       "type": "command",
       "tier": "low",
-      "reason": "Read the state, changes, history and current branch of the repository.",
+      "reason": "Read the state, changes, history, current commit and current branch of the repository.",
       "prefixes": [
         "git status",
         "git diff",
         "git log",
-        "git branch --show-current"
+        "git branch --show-current",
+        "git rev-parse"
+      ]
+    },
+    {
+      "id": "workflow-runs",
+      "type": "command",
+      "tier": "low",
+      "reason": "After a push, list the latest workflow runs to confirm what the push started.",
+      "prefixes": [
+        "gh run list"
       ]
     }
   ]

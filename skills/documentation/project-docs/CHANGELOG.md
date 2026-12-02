@@ -1,5 +1,15 @@
 # project-docs changelog
 
+## [2.0.0] — 2026-12-02
+
+- The `description` is rewritten in 458 characters and names the commands as `generate [repo]`, `update [repo]` and `check [repo]`: Claude Code escapes angle brackets, so the listing read `generate &lt;repo&gt;`. The pointers to other skills move to the body. A changed description is a major version.
+- `finalize` runs with `ARCHIFY_UPDATE_CHECK_DISABLED=1` and `--no-update-notice`. Since Archify 3.3.2, a page can carry a prompt to update Archify, and the update check is a network call. The recommended Archify is now 3.3.2 or newer; on 3.3.0 and 3.3.1, which add no notice, the flag is dropped. Tried with Archify 3.3.4: `finalize` passes with both.
+- `check.mjs --help` prints the options and the exit codes, and exits 0. It was reported as a usage error.
+- Declared needs: `git rev-parse`, used to pin the commit, and `gh run list`, used after a push, both low risk. The Archify command stays undeclared, because its path differs per installation.
+- The diagram guide says why the skill keeps its own SVG exporter (one file with both themes; Archify's own export writes one per theme) and that the link mark on the central box is inert in a document.
+- The permission script prints its usage and exits 0 on `--help`, `-h` or `help`; before, it reported them as a usage error.
+- In Codex, the permission question offers one write option, "Allow in this repo's Codex rules", that names `.codex/rules/agent-skills.rules`: Codex reads one rules file per repo, so the earlier "only for me" and "shared" options wrote the same file.
+
 ## [1.2.0] — 2026-11-22
 
 - The two diagram pages link to each other: the central box of the context opens the containers page, and the containers page shows a Back control. `check` warns with `diagram-unlinked` when either link is missing.

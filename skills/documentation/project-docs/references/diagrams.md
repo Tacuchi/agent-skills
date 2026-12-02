@@ -4,7 +4,7 @@ Read this before creating or changing a diagram. Diagrams are drawn with Archify
 
 ## What is needed
 
-- **Archify 3.3 or newer.** The preflight prints the path of its command file in `archify` and its version in `archify_version`. When `archify` is `null`, tell the person that the diagrams need Archify (`tt-a1i/archify`) and ask whether to stop or to go on and leave the diagrams pending. `ARCHIFY_HOME` points the preflight at a folder it did not find. An older version ignores the page options below: say so and suggest updating it.
+- **Archify 3.3.2 or newer; 3.3.0 and 3.3.1 work with one change.** The preflight prints the path of its command file in `archify` and its version in `archify_version`. When `archify` is `null`, tell the person that the diagrams need Archify (`tt-a1i/archify`) and ask whether to stop or to go on and leave the diagrams pending. `ARCHIFY_HOME` points the preflight at a folder it did not find. A version older than 3.3 ignores the page options below: say so and suggest updating it. Versions 3.3.0 and 3.3.1 do not know `--no-update-notice`: drop that flag there, since they add no update notice to the page. The Archify command is not among the permissions this skill declares: its path differs per installation, so the host asks for it.
 - **Chrome.** The export uses the Chrome already installed. When `chrome` is `null`, the person can export by hand: open the page, choose Export, then "SVG · Auto", and save it next to the page.
 
 ## Two diagrams per repository
@@ -49,8 +49,10 @@ All in `docs/architecture/`:
 Run from the repository root, with `<archify>` being the path the preflight printed:
 
 ```sh
-node <archify> finalize architecture docs/architecture/<name>.archify.json docs/architecture/<name>.html --repo-root . --quality showcase --json --out-dir <temporary folder outside the repository>
+ARCHIFY_UPDATE_CHECK_DISABLED=1 node <archify> finalize architecture docs/architecture/<name>.archify.json docs/architecture/<name>.html --repo-root . --quality showcase --no-update-notice --json --out-dir <temporary folder outside the repository>
 ```
+
+- The update check and the update notice are off, so that the published page carries no prompt to update Archify and the run makes no network call.
 
 - Fix what it reports and run it again until it passes.
 - It leaves a `<name>.delivery.json` receipt next to the page. Move it out of the repository: it holds local paths, and `check` reports it as `local-path`.
@@ -61,7 +63,8 @@ node <archify> finalize architecture docs/architecture/<name>.archify.json docs/
 node <skill dir>/scripts/export-svg.mjs docs/architecture/<name>.html
 ```
 
-- It writes `docs/architecture/<name>.svg`, with both themes inside one file.
+- It writes `docs/architecture/<name>.svg`, with both themes inside one file. That is why this skill keeps its own exporter: Archify's own export writes one file per theme.
+- The link mark on the central box of the context image points at `containers.html`. Inside an image in a document it does nothing; Archify's own export refuses it for that reason, and this exporter keeps it.
 - Exit code 1 means the page did not offer the image: read the message, it names what it looked for. Exit code 2 means Chrome or the file was not found.
 - `external_requests` in its answer must be empty. If it is not, say so before going on.
 - Look at the image in light and in dark before calling it done.

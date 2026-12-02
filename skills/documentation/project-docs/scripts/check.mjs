@@ -125,8 +125,23 @@ function print(result, json) {
   }
 }
 
+const USAGE = `Usage: node check.mjs [--repo <path>] [--json] [--private-terms <file>] [--preflight | --repin [--reviewed] [--date YYYY-MM-DD]]
+  --repo <path>          repository to read (default: the current folder)
+  --json                 print the result as JSON
+  --private-terms <file> list of private terms (default: ~/.config/agent-skills/project-docs/private-terms.txt)
+  --preflight            report the facts of the repository and the tools found; edits nothing
+  --repin                move the pin of ARCHITECTURE.md to HEAD and rewrite moved ranges
+  --reviewed             with --repin: accept rows already reviewed against HEAD
+  --date YYYY-MM-DD      with --repin: the review date to write
+Exit codes: 0 clean (warnings included), 1 findings, 2 usage or environment problem.
+`;
+
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    process.stdout.write(USAGE);
+    return;
+  }
   try {
     const options = parseArgs(args);
     if (!existsSync(options.repo) || !statSync(options.repo).isDirectory()) fail('not-a-directory', `Expected a repository directory; received a missing or non-directory path: ${options.repo}.`);

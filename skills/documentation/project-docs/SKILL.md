@@ -1,6 +1,6 @@
 ---
 name: project-docs
-description: "Documents a repository in a fixed, publishable format and keeps it current: a standard-order README, an ARCHITECTURE.md with seven numbered sections and an evidence appendix pinned to a commit, two Archify diagrams (context and containers) and decision records in docs/decisions/. Use when the person asks to document a project or repo, write or refresh ARCHITECTURE.md, record architecture decisions, or bring the docs up to date after a release or a code change. Three commands: `generate <repo>` builds everything for a repo that has no ARCHITECTURE.md, `update <repo>` fixes only what went stale, `check <repo>` is read-only and reports stale evidence, broken links and private data. Runs only on request and never publishes values measured on one machine. Not for a single diagram (the `system-diagrams` skill, if available, covers that), for prose style alone (the `technical-writing` skill, if available), for API reference or for documentation sites."
+description: "Documents a repository in a fixed, publishable format and keeps it current: a README, an ARCHITECTURE.md pinned to a commit, two Archify diagrams and decision records. Use when asked to document a project or repo, write or refresh ARCHITECTURE.md, record architecture decisions, or update the docs after a release; commands `generate [repo]`, `update [repo]`, `check [repo]`. Not for a single diagram, prose style alone, API reference or documentation sites."
 ---
 
 # project-docs — Document a repository and keep it current
@@ -42,7 +42,7 @@ Read its answer before anything else:
 - `shallow: true`: say that the pinned commit may be missing and that `git fetch --unshallow` brings the history.
 - `private_terms: null`: say once that own domains and device names are not being checked, and where the example list goes.
 - `preferences`: when it names a file, read it before asking anything. An answer written there is the person's: use it, do not ask it again, and say at the handover which answers came from that file.
-- `archify: null` or `chrome: null`: say what is missing before any work. [references/diagrams.md](references/diagrams.md) says how to go on. The same file says what an `archify_version` older than 3.3 means.
+- `archify: null` or `chrome: null`: say what is missing before any work. [references/diagrams.md](references/diagrams.md) says how to go on. The same file says what an `archify_version` older than 3.3.2 means.
 
 ### `check <repo>`
 
@@ -87,3 +87,4 @@ Each has its own procedure. Read it whole before the first edit and follow its s
 - Start each file from its template: [ARCHITECTURE.md](assets/ARCHITECTURE.md.template), [README.md](assets/README.md.template) and [a decision record](assets/decision.md.template).
 - To keep own domains and device names out of the published set, copy [the private terms example](assets/private-terms.example.txt) where its first lines say.
 - To stop answering the same questions in every repository, copy [the preferences example](assets/preferences.example.md) where its first lines say.
+- For a single diagram, the `system-diagrams` skill helps if available; for prose style alone, the `technical-writing` skill.
