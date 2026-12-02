@@ -240,3 +240,34 @@ test("don't ask again keeps a local choice outside the host settings, and later 
   assert.deepEqual(claude.questions.map((question) => question.tier), ['low']);
   assert.deepEqual(box.run('apply', '--root', box.repo, '--dont-ask', '--ids', 'hc-send').json.written, []);
 });
+
+test('--help, -h and help print the usage and exit 0; an unknown command stays a usage error', () => {
+  for (const flag of ['--help', '-h', 'help']) {
+    const result = spawnSync(process.execPath, [script, flag], { encoding: 'utf8' });
+    assert.equal(result.status, 0, flag);
+    const { usage } = JSON.parse(result.stdout);
+    assert.match(usage, /^usage: permissions\.mjs check\|apply\|validate\|help /, flag);
+  }
+  const unknown = spawnSync(process.execPath, [script, 'unknown'], { encoding: 'utf8' });
+  assert.equal(unknown.status, 2);
+  assert.match(JSON.parse(unknown.stdout).error, /^usage: permissions\.mjs /);
+});
+
+test('Codex: one write option that names the single rules file Codex reads', (t) => {
+  const box = sandbox(t);
+  box.trustCodex();
+  const [low, high] = box.run('check', '--root', box.repo, '--host', 'codex').json.hosts.codex.questions;
+  assert.equal(low.tier, 'low');
+  assert.equal(low.options.length, 3);
+  const lowWrites = low.options.filter((option) => option.command && !option.command.includes('--dont-ask'));
+  assert.equal(lowWrites.length, 1);
+  assert.equal(lowWrites[0].label, "Allow in this repo's Codex rules");
+  assert.equal(lowWrites[0].recommended, true);
+  assert.match(lowWrites[0].command, /--host codex/);
+  assert.match(lowWrites[0].description, /\.codex\/rules\/agent-skills\.rules/);
+  assert.equal(high.tier, 'high');
+  assert.equal(high.options.find((option) => option.recommended).label, 'Ask every time');
+  const highWrites = high.options.filter((option) => option.command && !option.command.includes('--dont-ask'));
+  assert.equal(highWrites.length, 1);
+  assert.equal(highWrites[0].recommended, undefined);
+});
