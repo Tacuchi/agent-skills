@@ -41,6 +41,7 @@ node <skill dir>/scripts/ops.mjs rollback --repo <repo> --run <run id> --json
 - Without `--run` it picks the last successful deployment before the one deployed now. With `--run` it takes that run.
 - It runs that earlier run again. That rebuilds the image of that commit and moves the `latest` tag back. Say so in the question.
 - When there is no earlier good run, it refuses. Tell the person; do not pick another by hand.
+- GitHub re-runs a run only up to 30 days after it first ran, and a re-run uses the privileges of the actor who started the original run. For an older good commit, deploy a tag at that commit with `deploy --ref <tag>`; say so instead of retrying the re-run.
 - After a rollback the branch is ahead of what is deployed. Say that the next push deploys the newer code again.
 
 ## What stays outside

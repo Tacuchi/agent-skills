@@ -16,6 +16,7 @@ For a repository that lacks a workflow it needs.
 2. Read the repository for what the template needs: how the tests run, the runtime and its version, whether there is a `Dockerfile`, the name of the image, the default branch.
 3. Ask only what the repository does not answer, in one round: where it deploys, the names of the secrets, how the target reports health.
 4. Copy the template and fill every placeholder. A placeholder nobody could fill stays out: remove that step and say so.
+   - Pin every action, including the ones the template already pins, to the commit of its current release, and keep the tag as a comment: `uses: <owner>/<action>@<full commit SHA> # <tag>`. Find the release with `gh api repos/<owner>/<action>/releases/latest --jq .tag_name` and its commit with `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Read the release notes of a new major before using it.
 5. Run `check` on the result. Fix until it has no errors.
 6. Show the whole new file and propose the commit, as a structured question.
 

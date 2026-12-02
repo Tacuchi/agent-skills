@@ -1,6 +1,6 @@
 ---
 name: github-workflows
-description: "Reviews, creates and standardizes GitHub Actions workflows, and operates deployments through the gh command. Use when the person asks what a push will start, why a workflow ran or failed, to add or fix a CI or deployment workflow, to deploy by hand, to see what is deployed or to roll back. Six commands: `check <repo>` is read-only and reports what each workflow starts on and where it leaves the pattern; `generate <repo>` creates a missing workflow from a template; `update <repo>` brings existing workflows to the pattern; `status <repo>` shows the last runs and the deployed commit; `deploy <repo>` and `rollback <repo>` act on production and always ask first. Runs only on request. Not for other CI providers, for the orchestrator's own settings or for pipeline security audits."
+description: "Reviews, creates and standardizes GitHub Actions workflows and operates deployments through the gh command. Use when the person asks what a push will start, why a workflow ran or failed, to add or fix a CI or deployment workflow, to deploy by hand, to see what is deployed or to roll back. Runs only on request; deploy and rollback act on production and always ask first. Not for other CI providers, for the orchestrator's own settings or for pipeline security audits."
 ---
 
 # github-workflows — Review, write and operate GitHub Actions workflows
@@ -39,6 +39,7 @@ node <skill dir>/scripts/check.mjs --repo <repo> --json
 - It needs no network and edits nothing. Exit code 0 is no errors, warnings included; 1 is errors; 2 is a usage or environment problem.
 - For each workflow, say what starts it, what it does and whether a push of documentation alone would run it. Then the findings, errors first, each with its file, line and code.
 - [references/pattern.md](references/pattern.md) explains every code and its fix.
+- If `actionlint` or `zizmor` is installed, run it too and report its findings separately: `check` reads a subset of the workflow syntax and does not replace them.
 
 ### `generate <repo>` and `update <repo>`
 

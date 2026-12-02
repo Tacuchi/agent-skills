@@ -43,12 +43,22 @@
       ]
     },
     {
+      "id": "ops-status",
+      "type": "command",
+      "tier": "low",
+      "reason": "Read the last runs, the deployed commit and the step of a failed run. It changes nothing.",
+      "prefixes": [
+        "node {skill_dir}/scripts/ops.mjs status"
+      ]
+    },
+    {
       "id": "ops",
       "type": "command",
       "tier": "high",
       "reason": "Start a deployment or run an earlier one again. The script still refuses to act without a confirmation token.",
       "prefixes": [
-        "node {skill_dir}/scripts/ops.mjs"
+        "node {skill_dir}/scripts/ops.mjs deploy",
+        "node {skill_dir}/scripts/ops.mjs rollback"
       ]
     }
   ]

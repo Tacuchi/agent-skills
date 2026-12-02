@@ -9,6 +9,7 @@ on:
       - "docs/**"
       - "README.md"
       - "ARCHITECTURE.md"
+  # If this workflow is a required status check, remove this filter: a skipped required check stays Pending and blocks the merge.
   pull_request:
     paths-ignore:
       - "docs/**"
@@ -29,7 +30,9 @@ jobs:
         os: [<operating systems, such as ubuntu-latest>]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: <setup action for the runtime>
         with:
           <version input of that action>: <runtime version>
