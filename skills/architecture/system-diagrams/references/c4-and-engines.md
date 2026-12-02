@@ -12,8 +12,8 @@ Use C4 when the question is structural. The three levels answer different questi
 
 | Engine | When to choose it | Delivery |
 |---|---|---|
-| Embedded Mermaid C4 (default) | A Markdown source reviewable next to the text; a local viewer with C4 support is available, or the source is read without rendering. | `mermaid` blocks in Markdown; no extra DSL needed. Check the viewer's C4 support before promising an embedded render. |
-| Structurizr DSL | A formal dossier: model and views kept apart, several coherent views, or reuse of the model. | `workspace.dsl` plus a Markdown explanation; an auxiliary Mermaid view may be added only if it helps local reading. Needs a compatible local tool to validate and render. |
+| Embedded Mermaid C4 (default) | A Markdown source reviewable next to the text; a local viewer with C4 support is available, or the source is read without rendering. | `mermaid` blocks in Markdown; no extra DSL needed. Check the viewer's C4 support before promising an embedded render. Mermaid C4 has fixed styles and limited layout control; use `UpdateLayoutConfig` and `UpdateRelStyle` before splitting a crowded view. |
+| Structurizr DSL | A formal dossier: model and views kept apart, several coherent views, or reuse of the model. | `workspace.dsl` plus a Markdown explanation; an auxiliary Mermaid view may be added only if it helps local reading. Needs the Structurizr tooling (docs.structurizr.com/commands): `validate` checks the workspace, `export` writes Mermaid, PlantUML or a static HTML site, `local` shows the views. The old `structurizr-cli` is archived. |
 
 By default render locally and check legibility, orientation and relationships; with no renderer, deliver the editable source. A preview through a remote renderer such as `mermaid.ink` is generated or opened **only** with explicit consent about the destination and the source transmitted: the URL carries the diagram code and sends it to an external service. Never add it by default, not even as a stand-in for a missing local render. The same limit applies to pasting DSL into web services.
 
@@ -69,7 +69,7 @@ Skip level 3 when there is no internal complexity to explain. A Mermaid sequence
 
 ## Structurizr DSL template
 
-Model and views of the same fictional library; add components only if the container justifies them. Validate with a local tool before claiming it renders.
+Model and views of the same fictional library; add components only if the container justifies them. Validate it with the Structurizr `validate` command before claiming it renders.
 
 ```dsl
 workspace "Fictional library" "Catalog lookup" {
