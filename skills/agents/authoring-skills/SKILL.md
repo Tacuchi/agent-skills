@@ -1,6 +1,6 @@
 ---
 name: authoring-skills
-description: "Use when authoring or editing an agent SKILL.md — its description/frontmatter or its instruction body — even when the user only says 'write a skill', 'this skill isn't triggering', or 'improve this skill'. Enforces the description-as-trigger discipline (third person, what + 'Use when…' + the literal keywords users type + a negative-scope seam against sibling skills, front-loaded), lean progressive-disclosure bodies (≤~500 lines, references ≤1 hop with load conditions), imperative one-idea-per-line steps, affirmative action wording (reserve 'never' for true invariants and pair it with the motivation), and validating triggers on the weakest target model. For prose style, the `technical-writing` skill helps if available; for tool scaffolding, the `creating-tools` skill helps if available."
+description: "Writes and reviews agent SKILL.md files: the description as a trigger, a lean body, references one hop away, and trigger and behavior tests on the weakest target model. Use when writing a skill, editing its frontmatter or description, or when the user says 'write a skill', 'this skill isn't triggering', 'the agent ignores my skill' or 'improve this skill'. Not for scoring a finished skill against a rubric, nor for scaffolding a developer tool that is not a skill."
 ---
 
 # Authoring skills
@@ -11,20 +11,25 @@ A skill loads in two stages: its **description** decides whether it fires; its *
 
 Only `name` + `description` (~100 tokens) is preloaded to route among many skills.
 
-- **Third person, imperative** — "Extracts…", "Enforces…". Never first/second person ("I can help…", "You can use…"); inconsistent point-of-view hurts discovery.
-- **What + when** — state the capability, then a **"Use when…"** clause naming the contexts and the **literal keywords the user types** (verbs, file extensions, product terms), not generic paraphrases. Activation behaves closer to keyword-match than semantics: a term absent from the description tends not to fire.
+- **Third person, present tense** — "Extracts…", "Enforces…"; a leading "Use when…" clause is also fine. Never first/second person ("I can help…", "You can use…"); inconsistent point-of-view hurts discovery.
+- **What + when** — state the capability, then a **"Use when…"** clause naming the contexts and the **literal keywords the user types** (verbs, file extensions, product terms), not generic paraphrases. Models tend to under-trigger: name the contexts and words users actually type, even when they do not name the task.
+- **The what is one clause, never the procedure** — an agent that reads a summary of the steps in the description follows it instead of loading the body.
+- **This repository's rule between two public conventions** — one convention keeps only triggers in the description, another makes it pushy so it fires more. Here: one clause of capability, then "Use when…" with literal keywords, then one negative-scope clause; no step lists, no shouting.
 - **Front-load** the primary use case in the first sentence — listings truncate the tail under budget pressure.
 - **Concrete, not vague** — never "helps with X" / "handles Y"; name the artifact and the action.
-- **Draw the seam** — add a negative-scope clause against adjacent skills ("…not for Vue" / "for the core rules, see the `coding-standards` skill if available"). This is the main lever against over-triggering and collisions. Negative scope belongs *here*, in the description — the opposite of the affirmative rule for action steps below.
+- **Draw the seam** — add a negative-scope clause against adjacent skills ("…not for Vue" / "not for scoring a finished skill"). This is the main lever against over-triggering and collisions. Negative scope belongs *here*, in the description — the opposite of the affirmative rule for action steps below.
 - **One job** — statable in ~10 words. If the description needs several "or" clauses to cover its cases, split the skill.
 - **Stay inside the standard's limits** — `name` ≤ 64 characters and equal to the folder name; `description` ≤ 1024 characters, because a tolerant client truncates the tail, where the pointers to sibling skills usually sit; a version goes in `metadata.version`, not in a top-level field.
+- **Name charset** — lowercase letters, digits and single hyphens; no leading, trailing or doubled hyphen; never the words `anthropic` or `claude`.
+- **No angle brackets or XML in the description** — Claude Code shows `<repo>` as `&lt;repo&gt;`; write `[repo]`.
+- **Budgets shorten the tail** — Claude Code truncates the listing at 1,536 characters, Codex shortens descriptions once the list passes 2% of the context window, Antigravity drops the largest descriptions first. When a host's listing budget overflows, skills are listed by name only and cannot trigger on keywords. Aim for 400 to 600 characters, and make the first sentence route on its own.
 - **Write the description as a quoted string** — unquoted text that contains `: ` is invalid YAML, and some hosts drop the skill without a message while a permissive test parser still passes. After installing, check that the host lists the skill.
 
 ## Keep the body lean (progressive disclosure)
 
 - Three levels: metadata (always loaded) → SKILL.md body (loaded on trigger; keep ≤~500 lines) → bundled files/scripts (read or executed only when needed). In a session the body stays for the whole conversation — every line is a recurring token cost.
 - **Add only what the model does not already know** — project conventions, edge cases, specific tools. Challenge each line: "would the agent get this wrong without it?" Cut what fails.
-- **References ≤1 hop** from SKILL.md, each with a **load condition** ("Read api-errors.md if the API returns non-200"). Never chain SKILL → a → b.
+- **References ≤1 hop** from SKILL.md, each with a **load condition** ("Read api-errors.md if the API returns non-200"). Never chain SKILL → a → b. A reference over 100 lines opens with a table of contents.
 - **The floor goes inline** — what must hold even if nothing else is read (safety rules, the output language, the one mandatory step) lives in SKILL.md itself. Weaker models stop at the second hop, so a rule that lives only in a reference is a rule they never read. An explicit list of what to read beats a chain of prose pointers.
 - **Commands run as written** — give the complete signature with every required flag, and mark placeholders so that nobody can copy them literally. Models paste what a skill teaches.
 
@@ -40,10 +45,17 @@ Only `name` + `description` (~100 tokens) is preloaded to route among many skill
 
 ## Validate triggering before shipping
 
+- Validate the frontmatter with `skills-ref validate [skill dir]`, the reference checker of the Agent Skills standard.
 - Build ~18–20 labeled queries dominated by **near-miss negatives** (they share keywords but need a different skill); run each a few times for a trigger rate.
 - **Tune on the weakest model you will serve.**
 - Diagnose by direction: should-fire misses → description too narrow (broaden); should-not-fire hits → too broad (add specificity + negative scope, or gate to manual invocation).
-- Gate irreversible/side-effecting skills (deploy, send) to explicit invocation — never rely on auto-trigger for what you can't undo.
+- Gate irreversible/side-effecting skills (deploy, send) to explicit invocation: `disable-model-invocation: true` in Claude Code, `policy.allow_implicit_invocation: false` in Codex's `agents/openai.yaml`; elsewhere, say in the description that it runs only when asked. Never rely on auto-trigger for what you can't undo.
+
+## Validate behavior
+
+1. Run 3 realistic tasks without the skill and note what goes wrong (baseline).
+2. Run them with the skill; each rule must fix a baseline failure or be cut.
+3. Repeat on the weakest target model.
 
 ## Gotchas
 
