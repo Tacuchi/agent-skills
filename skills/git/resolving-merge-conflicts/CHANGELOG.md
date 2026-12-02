@@ -1,5 +1,15 @@
 # resolving-merge-conflicts changelog
 
+## [1.3.0] — 2026-12-02
+
+- New section "Rebase and cherry-pick": the same inspection and staging, with the sides swapped in a rebase, continuing only after approval and never with `--skip`.
+- Lockfiles and generated files are regenerated from the resolved manifest, never hand-merged.
+- `git checkout --conflict=zdiff3 -- <path>` shows the base inline for a text path still unmerged.
+- The inspection and closing steps are one requirement per line.
+- Declared needs add read-only `git rev-parse`, `git ls-files`, `git show`, `git merge-base` and `git grep`, the commands the inspection uses.
+- The permission script prints its usage and exits 0 on `--help`, `-h` or `help`; before, it reported them as a usage error.
+- In Codex, the permission question offers one write option, "Allow in this repo's Codex rules", that names `.codex/rules/agent-skills.rules`: Codex reads one rules file per repo, so the earlier "only for me" and "shared" options wrote the same file.
+
 ## [1.2.1] — 2026-11-18
 
 - Security: the low-risk permission rule now covers only `permissions.mjs check`. It covered the whole script, so an agent could also run `apply` and write allow rules the person never chose. `validate` refuses a manifest that allows the script any other way. Found by the Snyk audit on skills.sh. A broader rule saved earlier stays in the host settings until it is removed by hand.
