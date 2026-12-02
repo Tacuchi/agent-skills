@@ -1,5 +1,15 @@
 # security-practices changelog
 
+## [2.0.0] — 2026-12-02
+
+- Breaking: the description now names one job, finding and flagging secrets and personal data and reviewing a repository before it goes public, and points away from SQL authoring, database access and git publishing rules.
+- Non-production credentials are secrets too: a UAT or staging credential in a versioned file is a lower-severity finding, never an allowed practice. The example that showed one as acceptable was removed.
+- The public-repository review runs a maintained secret scanner first when one is installed, and lists pull requests in every state, release assets and the wiki.
+- The scanner detects GitLab personal access tokens, npm tokens and Stripe live keys, skips common placeholder values, and says that its phone and eight-digit patterns target Peruvian formats.
+- Logs: authentication request and response bodies are never logged, and HTTP client wiretaps stay off `DEBUG`.
+- CORS: Express and Django equivalents of the permissive posture.
+- The database access and external state sections shrank to pointers to the offers that own those rules.
+
 ## [1.2.0] — 2026-11-20
 
 - Added a review before making a repository public covering Git history, Actions logs, commit emails, privacy assumptions and the owner's visibility and Pages decisions.

@@ -1,6 +1,6 @@
 ---
 name: security-practices
-description: "Protects secrets and sensitive data. Use when making a repository public, handling secrets, credentials, API keys or tokens, auditing a repo for committed secrets; writing or reviewing SQL; configuring CORS or auth; or touching PII (national ID, email, phone). Mandates: never commit or log secrets (alert the caller if found, never silence — externalize via ${ENV} / secret manager); always parametrize SQL; validate and sanitize external input; handle PII aggregated/anonymized, never raw in artifacts; database access through an agent is READ-ONLY (mutations ship as versioned scripts). Actively flags recurring anti-patterns: plaintext secrets in application*.yml / .npmrc / service-account key files and permissive CORS (a wildcard `allowedOrigins` + allowCredentials). Never triggers external state mutations (publish/deploy/push/PR) on its own. The `sql-authoring` skill, if available, covers SQL authoring; the `coding-standards` skill, if available, covers error handling."
+description: "Finds and flags secrets and personal data in code, git history, logs and config, and reviews a repository before it is made public. Use when handling secrets, credentials, API keys or tokens, auditing a repo for committed secrets, making a repository public, writing logs, or touching PII such as national ID, email or phone. Also flags permissive CORS with credentials, unparametrized SQL and unvalidated external input. Not for SQL script authoring, database access rules or git publishing rules."
 ---
 
 # security-practices — Security practices and sensitive-data handling
@@ -9,20 +9,22 @@ description: "Protects secrets and sensitive data. Use when making a repository 
 
 Protect secrets, sensitive data (PII) and database integrity when **writing, reviewing or auditing** code in any stack. It contributes hard rules and, above all, **actively remediates** recurring anti-patterns instead of merely stating them. The AI never silences a security finding: it flags it.
 
+Related offers, all optional: the `sql-authoring` skill covers SQL scripts and database access; the `git-conventions` skill covers commits, pushes and other publishing operations; the `coding-standards` skill covers error handling and per-stack validation.
+
 ## Knowledge
 
-### Secrets — per-environment rule (strict in prod, UAT allowed in dev)
+### Secrets — every environment
 
-Hard rule. Applies to passwords, API keys, credentials, tokens, private keys.
+Hard rule. Applies to passwords, API keys, credentials, tokens and private keys, for production **and** non-production.
 
-- **PROD — never literal.** No secret or endpoint in the clear in code, versioned files (`application-prod.yml`, `.env`, `.npmrc`, `credentials.json`, keys) or logs: everything via environment variable / `${ENV}` placeholder / secret manager (`${DB_PASSWORD}`, `${URL_SERVICE_*}`).
-- **DEV — UAT allowed.** Hardcoding is OK **only** for **UAT/testing** (non-prod) values: UAT creds, staging URLs/endpoints (`feign.service.*`). They are not production secrets → committing them is **not** a finding. **Never** a PROD credential in a dev file (or anywhere).
-- **On finding a prod secret/cred** in the input or a file: **alert the user** and **flag it with a comment** (`# FIXME: move to ${ENV}`) — never silence it, **never replace the value** in place, never copy it elsewhere. The human does the replacement.
+- **No secret in a versioned file.** Not in code, `application-*.yml`, `.env`, `.npmrc`, `credentials.json`, key files or logs. Everything goes through an environment variable, a `${ENV}` placeholder or a secret manager (`${DB_PASSWORD}`, `${URL_SERVICE_*}`). Commit an `.env.example` with placeholders instead of real values.
+- **Non-production credentials are still secrets.** A UAT or staging credential in a versioned file is a finding of lower severity than a production one, not an allowed practice: the history keeps it, and it becomes public the day the repository does. Flag it and propose rotation if the repository is or may become public.
+- **On finding a secret** in the input or a file: **alert the user** and **flag it with a comment** (`# FIXME: move to ${ENV}`). Never silence it, **never replace the value** in place, never copy it elsewhere. The human does the replacement and the rotation.
 
-Recurring anti-pattern to **flag, never propagate** — the problem is the **prod/real** cred in a versioned file, not the UAT value in dev:
+Recurring anti-pattern to **flag, never propagate**:
 
 ```yaml
-# application-prod.yml — BAD: prod secret committed in plain text
+# application-prod.yml — BAD: secrets committed in plain text
 spring:
   datasource:
     password: qwerty12345          # FIXME: move to ${DB_PASSWORD} (flag, do not replace)
@@ -30,18 +32,8 @@ token:
   clientSecret: "@dM1n-Pr0d-2025!"   # FIXME: move to ${TOKEN_CLIENT_SECRET}
 ```
 
-```yaml
-# application-dev.yml — OK: UAT/testing values hardcoded (not prod)
-spring:
-  datasource:
-    password: pass_uat_dev         # acceptable in dev; in prod it goes through ${DB_PASSWORD}
-feign:
-  service:
-    auth: http://host-staging:8080 # staging endpoint — OK to hardcode in dev
-```
-
-- A cloud service-account key file for a prod account (e.g. `gcp-account-file.json`) in `src/main/resources/` → out of the repo, mounted per environment.
-- In frontend: **prod** credentials hardcoded in JSX (`user`/`password`), private-registry credentials in a committed `.npmrc`, `console.log(access_token)`. These are leaks — flag and propose the fix (mark, never replace).
+- A cloud service-account key file (e.g. `gcp-account-file.json`) in `src/main/resources/` → out of the repo, mounted per environment.
+- In frontend: credentials hardcoded in JSX (`user`/`password`), private-registry credentials in a committed `.npmrc`, `console.log(access_token)`. These are leaks — flag and propose the fix (mark, never replace).
 
 ### Parametrized SQL — never concatenate
 
@@ -63,6 +55,7 @@ feign:
 
 ### Logs — mask before you truncate
 
+- Logs reach a shared store in every environment, so never log the body of an authentication request or response, and keep HTTP client wiretaps (request/response dumps) off `DEBUG`.
 - Log a URL without its query string and fragment: a link that carries a token puts that token in every line.
 - Never log a serialized entity or a generated `toString` (records, DTOs with generated accessors): they print password hashes, recovery codes and card numbers.
 - Mask first, truncate after: truncating first can leave a cut token readable.
@@ -81,10 +74,10 @@ feign:
 - A rate limit keyed on the first `X-Forwarded-For` value is keyed on a value the client chooses, unless the proxy overwrites it.
 - A guard on a path must compare the same normalized path the router matches; an encoded or parameterized variant otherwise walks around it.
 
-### Database access — read-only
+### Database access and external state
 
-- Database connections used by the AI (MCP or any other) are **READ-ONLY**: only `SELECT` / `EXPLAIN` / `\d`. The AI **never** runs `INSERT/UPDATE/DELETE/TRUNCATE/MERGE` or DDL via MCP, Bash, `psql` or a driver.
-- Every mutation materializes as a **versioned SQL script** the user applies manually (the script is the source of truth; it avoids drift and audit gaps).
+- Database connections used by the AI are read-only, and every mutation ships as a versioned script; if the `sql-authoring` skill is available, it holds the full rule.
+- Publishing, deploying, pushing, opening a PR or sending messages is never done on the AI's own initiative; if the `git-conventions` skill is available, it holds the git side.
 
 ### CORS and auth — flag the permissive posture
 
@@ -95,30 +88,26 @@ feign:
 .allowedOrigins("*").allowCredentials(true)
 ```
 
-- Restrict `allowedOrigins` to a per-environment list; never combine `"*"` with `allowCredentials(true)`.
+- The same posture elsewhere: Express `cors({ origin: true, credentials: true })` (reflects any origin); Django `CORS_ALLOW_ALL_ORIGINS = True` with `CORS_ALLOW_CREDENTIALS = True`.
+- Restrict allowed origins to a per-environment list; never combine "any origin" with credentials.
 - Mark permissive CORS as a risk to remediate, never a convention to copy.
-
-### External state mutations — never on own initiative
-
-- The AI **never** triggers, on its own: `npm publish`, `mvn deploy`, `docker push`, `gh pr create`, Slack/email/status-page sends. The human triggers those.
-- Never edit a `Dockerfile` or CI/CD pipelines without explicit confirmation.
-- Respect the `dev` / `staging` (pre-prod) / `prod` environment separation; never target prod without an explicit request.
 
 ### Secret patterns to never write or commit, and to flag in review
 
-- **Block** (high precision, near-zero false positives): PEM/OpenSSH/PGP private keys, AWS `AKIA…`, Google `AIza…`, Slack/GitHub/GitLab tokens, npm `_authToken` with a real value, GCP service-account JSON. Never write them to disk; flag them where found.
+- **Block** (high precision, near-zero false positives): PEM/OpenSSH/PGP private keys, AWS `AKIA…`, Google `AIza…`, Slack/GitHub/GitLab tokens, npm tokens (`npm_…`, or `_authToken` with a real value), Stripe live keys, GCP service-account JSON. Never write them to disk; flag them where found.
 - **Ask the person** (prone to false positives → confirm, do not block): JWT, and generic `key = value` secrets (a quoted literal in any file, or bare in config files). Placeholders (`${ENV}`, `<...>`, `changeme`, `example`) do **not** count.
-- These patterns do not distinguish dev from prod: a UAT cred hardcoded in dev (allowed above) may match an **ask** pattern (never a **block** one) — expected; the person confirms. The dev/prod judgment stays with the rules above.
+- These patterns do not distinguish production from non-production: a UAT credential matches them too, and it is still a finding (see "Secrets — every environment").
 
 ### Before making a repository public
 
-1. Review a full clone with the branches and tags intended for publication. Set `scanner` to the installed [scan-sensitive.py](scripts/scan-sensitive.py) path. Run `git log --all --full-history -m -p --no-color | "$scanner"` to include removed lines and merge diffs. Inspect binary assets and purportedly anonymized exports for profile links, identifiers and emails.
-2. Review retained GitHub Actions logs across runs and attempts. Pipe each log directly to the scanner, for example `gh run view "$run" --log | "$scanner"`. Record which logs were available and whether each input command succeeded. To group concatenated logs, precede each with a `FILE:<path>` line.
-3. Triage the tab-separated type, file and count rows. Use `--show-context` locally to mask detected spans before displaying excerpts. Keep excerpts local because adjacent text can contain unrecognized data. Eight-digit numbers can be byte sizes or video IDs, phone-like numbers can be SVG coordinates, and `/home/runner` is a common CI path.
-4. Review historical author and committer addresses with the owner. Set the repository-local `user.email` to the owner's GitHub noreply address for future commits. Existing commits retain their recorded addresses.
-5. Review READMEs, comments and checks for promises that the repository is private or links must stay internal. Distinguish those promises from wording about app-private storage.
-6. Give the owner the findings, proposed fixes and any gaps in coverage. The owner decides whether to accept the remaining exposure and change visibility. Never change visibility on the agent's own initiative.
-7. If the owner also requests GitHub Pages, review the exact publishing source and generated site for public exposure before enabling Pages. Verify the intended page after deployment.
+1. Review a full clone with the branches and tags intended for publication. Run a maintained secret scanner over the full history first when one is installed (for example gitleaks, betterleaks or trufflehog), following its own help. Then set `scanner` to the installed [scan-sensitive.py](scripts/scan-sensitive.py) path for what those tools skip: emails, phone and ID-like numbers, local paths and privacy wording. Run `git log --all --full-history -m -p --no-color | "$scanner"` to include removed lines and merge diffs. Inspect binary assets and purportedly anonymized exports for profile links, identifiers and emails.
+2. Also list what becomes public with the repository outside the branches: pull requests in every state (`gh pr list --state all`), release assets and the wiki.
+3. Review retained GitHub Actions logs across runs and attempts. Pipe each log directly to the scanner, for example `gh run view "$run" --log | "$scanner"`. Record which logs were available and whether each input command succeeded. To group concatenated logs, precede each with a `FILE:<path>` line.
+4. Triage the tab-separated type, file and count rows. Use `--show-context` locally to mask detected spans before displaying excerpts. Keep excerpts local because adjacent text can contain unrecognized data. Eight-digit numbers can be byte sizes or video IDs, phone-like numbers can be SVG coordinates, and `/home/runner` is a common CI path. The `phone` and `eight_digit_id` patterns target Peruvian formats; adjust them for other regions.
+5. Review historical author and committer addresses with the owner. Set the repository-local `user.email` to the owner's GitHub noreply address for future commits. Existing commits retain their recorded addresses.
+6. Review READMEs, comments and checks for promises that the repository is private or links must stay internal. Distinguish those promises from wording about app-private storage.
+7. Give the owner the findings, proposed fixes and any gaps in coverage. The owner decides whether to accept the remaining exposure and change visibility. Never change visibility on the agent's own initiative.
+8. If the owner also requests GitHub Pages, review the exact publishing source and generated site for public exposure before enabling Pages. Verify the intended page after deployment.
 
 ## Output
 
