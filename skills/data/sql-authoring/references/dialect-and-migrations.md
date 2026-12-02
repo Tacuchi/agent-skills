@@ -8,9 +8,9 @@ Ask for engine and version, known schema and the project's conventions. Do not c
 
 | Dialect | Value parameters | Transactions and precautions |
 |---|---|---|
-| PostgreSQL | `$1`, `$2` in prepared statements (or the driver's syntax); `ON CONFLICT` for known keys. | Many DDL operations support transactions, but `CREATE INDEX CONCURRENTLY` cannot run inside a transaction block; document locks and version. |
+| PostgreSQL | `$1`, `$2` in prepared statements (or the driver's syntax); `ON CONFLICT` for known keys. | Many DDL operations support transactions, but `CREATE INDEX CONCURRENTLY` cannot run inside a transaction block, and a failed concurrent build leaves an `INVALID` index that must be dropped before retry (validity check, rollback and what blocks the build: "`CREATE INDEX CONCURRENTLY`" in the PostgreSQL section below); document locks and version. |
 | MySQL | `?` in statements prepared by the driver; `ON DUPLICATE KEY UPDATE` if the conflict rule is intended. | Many DDL operations commit implicitly: do not promise to undo them with `ROLLBACK`; check storage engine and version. |
-| SQLite | `?` or named parameters, depending on the client; `ON CONFLICT` only with a suitable key or index. | DDL migrations are usually transactional, but altering tables has limits: a complex change may need to create, copy, rename and verify. Plan foreign keys with care. |
+| SQLite | `?` or named parameters, depending on the client; `ON CONFLICT` only with a suitable key or index. | DDL migrations are usually transactional, but altering tables has limits: a complex change may need to create, copy, rename and verify. Plan foreign keys with care: `PRAGMA foreign_keys` is a no-op inside a transaction and must be toggled outside `BEGIN`/`SAVEPOINT`. |
 
 The placeholder is for **values**, not for table or column names: pick identifiers from a closed, verified list, never by concatenating free input. If the destination only accepts SQL for review, keep the list of parameters and their types apart from the SQL text; do not substitute real data or secrets in examples.
 
@@ -26,7 +26,10 @@ Fictional PostgreSQL example; **text only** for review, do not run these fragmen
 ```sql
 -- Forward: requires library.books to exist and to have no status column.
 ALTER TABLE library.books ADD COLUMN status text;
--- Applier: fill it in batches with keys and values defined before enforcing NOT NULL.
+-- Applier: backfill in batches, then enforce NOT NULL without holding ACCESS EXCLUSIVE during a full scan
+-- (PG 18+: ADD CONSTRAINT books_status_nn NOT NULL status NOT VALID, then VALIDATE CONSTRAINT books_status_nn;
+--  PG 12-17: ADD CONSTRAINT books_status_nn CHECK (status IS NOT NULL) NOT VALID, VALIDATE CONSTRAINT,
+--  ALTER COLUMN status SET NOT NULL, then DROP CONSTRAINT books_status_nn).
 ```
 
 ```sql
@@ -58,14 +61,17 @@ Generic PostgreSQL authoring rules. They add to the sections above and never ove
   | Create or update a function | `CREATE OR REPLACE FUNCTION` |
   | Insert without duplicating | `INSERT … ON CONFLICT DO NOTHING` |
   | Upsert | `INSERT … ON CONFLICT DO UPDATE` |
+  | Conditional sync / upsert (PG 15+) | `MERGE INTO …` (with `RETURNING` on PG 17+) |
 
-- **Explicit schema.** Qualify every object with its schema, never a bare name that depends on `search_path`, and do not put application objects in `public`:
+- **Explicit schema.** Qualify every object with its schema, never a bare name that depends on `search_path`, and do not put application objects in `public` (since PostgreSQL 15, `PUBLIC` no longer holds `CREATE` on `public`):
 
   ```sql
   SELECT * FROM billing.invoice;   -- right
   SELECT * FROM invoice;           -- wrong (no schema)
   SELECT * FROM public.invoice;    -- wrong
   ```
+
+- **Pin `search_path` on `SECURITY DEFINER` routines.** Always attach `SET search_path = <trusted schemas>, pg_temp` (or `SET search_path = ''` with schema-qualified references) so an untrusted caller cannot shadow objects through `search_path`.
 
 - **Always parametrize.** Never concatenate strings: `$1`/`$2` in parametrized queries, and `format()` with `%L` in PL/pgSQL.
 - **CTEs over nested subqueries and over `DO`/`LOOP`.** Declarative SQL is auditable and revertible. Use a CTE when there are two or more chained joins or a reused subquery.
@@ -92,7 +98,40 @@ Generic PostgreSQL authoring rules. They add to the sections above and never ove
   Author, date and engine are not header fields; when needed they go as a one-line note below. Keep one file per table, and edit that script in place instead of adding incremental files, unless the project's migrator treats applied scripts as immutable; then add a new file.
 - **Irreversible operations.** `TRUNCATE`, `DROP`, a lossy `ALTER` or a `DELETE` without a backup are flagged `-- WARNING: IRREVERSIBLE` and need explicit confirmation from the person.
 
+### How a script closes: who decides the result is right
+
+PostgreSQL guidance for a script that opens a transaction; it does not make a transaction mandatory. Decide who judges the result, then close accordingly:
+
+- **The script decides: an unconditional `COMMIT` at the end.** Use it only when every verification is a `DO` block inside the transaction that raises when the invariant fails, so a wrong result never reaches the `COMMIT`.
+  - A mass data change adds a dry run: the script raises after its last guard and reverts everything until the applier sets a confirmation that repeats the expected count (for example `SET app.change_confirm = '81';`, a custom setting the script reads with `current_setting('app.change_confirm', true)`), then runs it again.
+  - When the change was explicitly requested, the applier may set that confirmation before the first run: every guard still runs before the `COMMIT`, so the separate dry run becomes optional.
+- **The applier decides: end with `-- COMMIT;` and `-- ROLLBACK;` commented out.** Use it when the verification is a `SELECT` a person has to read. An unconditional `COMMIT` would seal the change before anyone reads it.
+  - A validation run in the same editor session sees its own uncommitted changes and passes; closing the connection then reverts everything. Have each validation block return `pg_current_xact_id_if_assigned() IS NULL AS no_open_transaction` (expected `true`), and tell the applier to validate in a new connection.
+
+### `CREATE INDEX CONCURRENTLY`
+
+The way to index a live table without blocking its writes. It has its own rules:
+
+- **It cannot run inside a transaction block.** Its script is a single statement with no transaction around it, applied in autocommit, with `IF NOT EXISTS`.
+- **Check validity after it.** A concurrent build that fails leaves an `INVALID` index behind, and a later `IF NOT EXISTS` skips it because the name exists. End the script with a `DO` block that raises unless `pg_index.indisvalid` and `pg_index.indisready` are true for that index; the recovery is to drop it and build again (or `REINDEX INDEX CONCURRENTLY`).
+- **Rollback:** `DROP INDEX CONCURRENTLY IF EXISTS`, also outside a transaction.
+- **An expression index needs statistics:** follow it with `ANALYZE` on the table, or the planner has none for it.
+- **What blocks it.** After its second scan the build waits for every transaction holding a snapshot older than that scan, not only for writers of its table (`waiting for old snapshots` in `pg_stat_progress_create_index`). A connection pool that leaves sessions `idle in transaction` with a `backend_xmin` stalls it until they end. The bundle's README tells the applier how to unblock it: terminate (`pg_terminate_backend`) only the sessions in `idle in transaction` whose last query is the pool's validation query and whose `backend_xid` is null (nothing written), so the pool replaces them.
+- **Never cancel the build itself:** a cancelled build fails and leaves the `INVALID` index behind.
+
+### Queries the planner can serve
+
+A slow query is usually a predicate the planner cannot use, not a big table. Read the plan (`EXPLAIN`, read-only) of every listing or filter query before delivering it.
+
+- **Never wrap the filtered column.** `CAST(col AS date)`, `date_trunc(...)`, `to_char(col, ...)` or `upper(col)` hide the column from its index and read the whole table, so the cost stops depending on the filter. Write a half-open range on the column (`col >= :from AND col < :to + 1`), or create an expression index that matches the wrapped form exactly.
+- **No subquery that depends on the outer row** when an uncorrelated one gives the same set: a correlated `IN (SELECT ... FROM f(outer.id))` runs once per outer row (`SubPlan` in the plan).
+- **Limit before decorating.** Filter, order and `LIMIT` in an inner query; join the descriptive tables only for that page. `COUNT(*) OVER()` counts what the inner query filtered.
+- **Watch for `JIT:` in the plan.** PostgreSQL JIT-compiles a query whose estimated cost passes `jit_above_cost`; a listing that shows it is estimated to do too much work.
+- **Static SQL in functions.** A function that builds its query with `EXECUTE` and `||` on its parameters is an injection; write the query statically with typed parameters, or use `format()` with `%L`/`%I` when it truly must be dynamic.
+
 ### Migration bundle — categories and order
+
+Use this five-category layout for hand-applied PostgreSQL script bundles when the repository has no migration tool layout. When the repository already uses a migrator (Flyway, Liquibase, Goose, Alembic, Prisma), follow its folder and filename convention while preserving the same dependency order (tables → routines → data → seeds → grants) and rollback rules.
 
 A change's forward scripts go in five fixed categories, applied in ascending order. An empty category has no folder and does not renumber the others. Inside each category, number the files `01-<name>.sql`, `02-<name>.sql`, … without gaps.
 
@@ -168,11 +207,14 @@ A delivered script nobody ran is a script nobody checked. Close that gap with an
 
 ```python
 from pglast import parser
+parser.get_postgresql_version()      # confirm embedded PG major/minor
 parser.parse_sql(text)               # per script
-parser.parse_plpgsql_json(block)     # per DO block, separately
+parser.parse_plpgsql_json(block)     # per DO or CREATE FUNCTION/PROCEDURE block
 ```
 
-**`parse_sql` does not look inside a `DO` block.** It validates the block as a string literal, so a broken PL/pgSQL body passes green and fails at apply time. Parse every `DO` with `parse_plpgsql_json` as well; in a bundle whose verification lives in `DO` blocks, that second pass is the one that matters.
+**`parse_sql` does not look inside a `DO` block.** It validates the block as a string literal, so a broken PL/pgSQL body passes green and fails at apply time. The same holds for `CREATE FUNCTION` / `CREATE PROCEDURE` PL/pgSQL bodies: parse every `DO` and PL/pgSQL routine with `parse_plpgsql_json` as well; in a bundle whose verification lives in `DO` blocks, that second pass is the one that matters.
+
+Match the installed `pglast` major to the target PostgreSQL major (`v7` tracks `libpg_query` 17 / PG 17, `v8` tracks `libpg_query` 18 / PG 18; check `parser.get_postgresql_version()`). If the target uses syntax newer than the installed `libpg_query` (for example, PostgreSQL 19 syntax before a matching `pglast` major ships), report that parser-version gap explicitly instead of treating it as invalid SQL.
 
 Say what it proves and what it does not: this is **syntax**, not catalog. A column that does not exist, a constraint named wrong, a role that is absent: none of that is visible here. Those belong to a read-only inspection of the target, done by someone authorized, and to the script's own guard block.
 
@@ -182,7 +224,7 @@ The applier runs your files one by one from a console. Write the checklist for t
 
 - **One code block per step.** If two `psql -f` lines share a block, the applier pastes both and the irreversible step commits before anyone reads the gate between them. `&&` does not help: a gate that is a `SELECT` exits successfully even when it returns false. Put the condition to advance in prose between the blocks, pass `-v ON_ERROR_STOP=1` on every invocation and, for an irreversible step, put the condition inside the file as a `DO` block that raises. Count the `psql -f` lines per block after writing: more than one, with an irreversible one among them, is broken.
 - **Verify in a new connection.** A check run in the session that applied the change looks green even when the `COMMIT` never happened, and `psql -f` on a file with no `COMMIT` rolls back on disconnect.
-- **Locks.** An `ALTER TABLE` holds its exclusive lock until the `COMMIT`: place it last or in its own transaction, with `SET lock_timeout`, and never leave that transaction open while results are reviewed.
+- **Locks.** An `ALTER TABLE` holds its exclusive lock until the `COMMIT`: place it last or in its own transaction, with a short `SET lock_timeout` (a waiting `ACCESS EXCLUSIVE` lock queues all later queries behind it), pair data-migration batches with `SET statement_timeout`, and never leave that transaction open while results are reviewed.
 - **Sequences do not roll back.** A probe that inserts real rows consumes `nextval` even when it is rolled back: probe with the routine's `SELECT`, not with the write.
 - **A script that ends in `ROLLBACK` leaves no trace.** Its printed output is the only evidence: tell the applier to keep it.
 - **A conditional step needs a conditional rollback.** `pglast` reads a `DO` block as opaque, so parse the DDL inside it separately.
@@ -192,6 +234,8 @@ The applier runs your files one by one from a console. Write the checklist for t
 ### Anti-patterns to avoid
 
 - Concatenating strings in dynamic SQL (injection).
+- A function or cast on a filtered column: a filter that costs the same for one day as for a year.
+- `CREATE INDEX CONCURRENTLY` inside a transaction, or without a validity check after it.
 - A checklist with two `psql -f` lines in one code block when one of them is irreversible.
 - A table without a schema, or in `public`.
 - `DELETE` or `UPDATE` without a backup or a `WHERE`.
