@@ -1,63 +1,45 @@
-# Launching agents and reading quota
+# Choose a worker account, model and launch mode
 
-Read this before you start an agent, pick a model or pick a provider. Checked on 2026-11-03 against Claude Code 2.1.317, Codex 0.166.0 and Antigravity CLI (`agy`) 1.4.12; the flags were read again in each `--help` on 2026-11-14 against Claude Code 2.1.325, Codex 0.167.0 and `agy` 1.5.4. Each CLI's `--help` wins over this file.
+## Check the account before spending
 
-## Launch flags
+OpenUsage 0.8.0 prints the last fetch as `openusage.limits.v2`. Run `openusage` locally or pass the selected account ID. A provider kind can match several accounts. The app refreshes the data; the old `--force` option does nothing. Check the installed `openusage --help` and the [resource schema](https://github.com/robinebers/openusage/blob/main/docs/cli.md).
 
-| Agent | Unrestricted | Model | Effort | Available models |
-|---|---|---|---|---|
-| Claude Code | `--dangerously-skip-permissions` | `--model <id>` | `--effort low\|medium\|high\|xhigh\|max` | aliases and IDs in `claude --help` |
-| Codex | `--dangerously-bypass-approvals-and-sandbox` | `-m <id>` | `-c model_reasoning_effort=<level>`, or a profile with `-p <name>` | `model` in `~/.codex/config.toml` and its profiles |
-| Antigravity | `--dangerously-skip-permissions` | `--model <id>` | `--effort <level>`, or a model variant ending in `-low`, `-medium` or `-high` | `agy models` |
+1. Match the worker's login/profile to one account in `providers`. Check `stale`, `fetchedAt` and expiry. Report unknown if the match is ambiguous, data is stale, the applicable resource is missing, or the CLI exits 4.
+2. For consumption, check `kind`, `unit` and `remaining`. Use a percentage floor only with percent units. Check the session can cover the work and the applicable weekly percentage is **strictly above** the floor (default 15%). Exactly 15% is ineligible at that floor. Consider the master's own usage too.
+3. For balances, read `available`. A balance or redeemable reset does not grant permission to spend it. Ask before using credits or a reset. Report only the needed figure and freshness; omit account IDs.
 
-Example, Claude Code for an agreed plan:
+| Worker | Applicable resource keys, when the account provides them |
+|---|---|
+| Claude Code | `session`, `weekly`, and model windows such as `sonnet` or `fable`. |
+| Codex | `session`, `weekly`; Spark can also have `spark` and `sparkWeekly`. |
+| Antigravity | Gemini uses `geminiSession` and `geminiWeekly`, with optional `argonWeekly`. Other models use `nonGeminiSession` and `nonGeminiWeekly`. |
+| OpenRouter | `balance` and `keyLimit`. Consult the account's units and the person's budget. |
 
-```sh
-cd '/path/to/repo' && claude --dangerously-skip-permissions --model claude-opus-5-5 --effort medium
-```
+## Resolve model and effort
 
-- Start every agent interactive. A one-shot print or exec mode leaves nothing to watch, steer or ask a second turn.
-- Confirm the banner or status line shows the model, effort and permission mode before sending the task; the flag you passed is a request, the screen is the fact.
-- Change model or effort by relaunching with flags. In Claude Code, `/model` and `/effort` inside a running session also save the value as the person's default.
-- If Codex ignores or mishandles a `-c` override, launch it with a profile (`-p`) that sets the model and effort instead.
-- Codex in its default mode asks questions as plain text; treat that text as the question. Claude Code and Antigravity show option dialogs.
-- For any other agent, read its `--help` for the four columns above before launching it.
+Use the installed CLI's catalog or model picker for the account. Check the requested model before launching, then compare the banner or launch record with the request. If a profile ID has disappeared, tell the person and resolve an allowed alternative before spending. A bundled catalog lists candidates; an authenticated session establishes availability.
 
-## Model data
+Use a fast tier for mechanical work, a general model for an agreed implementation, and more reasoning for ambiguous work when justified. The user's role and effort preferences win. Read the model notes before choosing (host memory, or the profile's `Model notes`): the profile wins over them, they win over benchmark data, and the newer note wins when two disagree. Use them for ties, then task-specific evaluations and remaining quota. After two failures, identify the failing check and try an eligible stronger model or reassess the assignment. A cross-vendor review needs a specified review purpose or a user preference.
 
-Two public sources describe the models. They help choose; the CLI's `--help` and the banner still decide what runs.
+- The [public model catalog](https://models.dev/api.json) can corroborate base IDs and performance settings. Some entries lack `reasoning_options`. A listed API ID does not establish access to a CLI variant. Use normal host permissions for a lookup.
+- [Artificial Analysis](https://artificialanalysis.ai/data-api/docs) supplies independent evaluations. Check current entitlement and attribution before using them. As checked on 2026-12-02, the free fixed 24-hour window allowed 200 signed-in MCP calls or 100 key-based requests.
 
-| Source | Gives | Access |
+## Launch interactive terminal workers
+
+Checked against Claude Code 2.1.334, Codex 0.172.0, Antigravity CLI 1.5.22 and `hc --skill` 0.1.23 on 2026-12-02. Read the installed help for the actual worker. Use the task's narrower mode even when a literal invocation authorizes more.
+
+| CLI | Task-limited mode | Model and effort |
 |---|---|---|
-| models.dev, `https://models.dev/api.json` | per provider: model IDs, the effort levels each model accepts (`reasoning_options`), context and output limits, price per million tokens, release date | free, no key; one JSON file of about 7 MB |
-| Artificial Analysis MCP, `https://mcp.artificialanalysis.ai/mcp` | independent benchmark indexes (intelligence, coding, agentic), price and speed | free plan after the person signs in: 200 tool calls a day, internal use with attribution |
+| Claude Code | Prefer `--permission-mode auto` when appropriate. For read-only work, restrict the effective tool/filesystem scope to the task. Add `--add-dir <report-folder>` only for an authorized additional write destination. | `--model <id-or-alias> --effort <level>`. Help gives alias examples and low, medium, high, xhigh and max. Confirm what the chosen model and account support. |
+| Codex | Use `--sandbox read-only` or `--sandbox workspace-write` as appropriate; `--ask-for-approval never` returns a denied operation to the worker without an interactive approval. **In Herdr Core add `--no-daemon`, including in templates**, so commands execute inside hc. | `-m <id> -c model_reasoning_effort=<level>`; `-p <name>` layers `$CODEX_HOME/<name>.config.toml`. `codex debug models --bundled` displays slugs and supported reasoning levels without refreshing. |
+| Antigravity | Check the installed `--mode accept-edits\|auto\|plan` choices and `--sandbox`; use a scope compatible with the task. Antigravity displays its own trust dialog on first launch in a folder. | `agy models` lists exact variant IDs, including variants ending in xhigh. Pass the listed ID to `--model`. Use its encoded effort, or `--effort <level>` when the selected model supports a separate setting. |
 
-Download models.dev once per run, then query the copy:
+Reserve Claude/Antigravity's `--dangerously-skip-permissions` and Codex's `--dangerously-bypass-approvals-and-sandbox` for the explicitly authorized fallback described in the skill. Codex's bypass removes its sandbox too. Reject the fallback on read-only tasks, with `Unrestricted launch: no`, or when effective containment is missing.
 
-```sh
-curl -s https://models.dev/api.json -o "${TMPDIR:-/tmp}/models.json"
-jq -c '.<provider>.models["<model id>"] | {id, reasoning_options, limit}' "${TMPDIR:-/tmp}/models.json"
-```
+A folder-trust dialog is scoped to the exact folder shown. A literal invocation covers only its named task folder. Claude Code 2.1.334 opened a separate trust dialog, defaulting to exit, when another repo was passed with `--add-dir`. Ask about that folder. Reading authorized files outside the working folder alone does not require `--add-dir`.
 
-- `<provider>` is the models.dev key: `anthropic`, `openai` or `google`. An answer with `"id":null` means the ID does not exist there: check the CLI's own list before launching.
-- models.dev lists base IDs. A CLI variant that ends in its effort, such as `gemini-4-argon-high` in `agy models`, is queried without the suffix (`gemini-4-argon`) and launched with the full variant ID. The suffix is the effort: pass no separate effort flag with it.
-- `reasoning_options` lists the accepted effort levels. They differ by model: on 2026-11-17 `gemini-4-argon` accepted only `low`, `medium` and `high`, while `claude-opus-5-5` and `gpt-6.1-sol` also accepted `xhigh` and `max`.
-- Use Artificial Analysis only to break a tie between vendors that the profile leaves open. It needs the person to connect it in the host; without it, say so and decide by the profile and quota.
-- When the person agrees, keep a comparison with its date as a model note (the master's step 8), so later runs do not spend calls on it.
+Prefer launch flags for reproducibility. In Claude Code's model and effort pickers, `s` applies a choice to this session only; Enter or a typed value can save a default. [Claude model configuration](https://code.claude.com/docs/en/model-config)
 
-models.dev was exercised on 2026-11-17. The Artificial Analysis MCP was read on its public page that day and not exercised.
+In its default mode Codex asks questions as plain text, without an option dialog: treat that text as the question. Claude Code and Antigravity show option dialogs.
 
-## Quota
-
-`openusage` (add a provider name, such as `openusage codex`, for one) prints JSON from a shared five-minute cache without spending quota; `--force` refreshes it. Each provider lists `resources.<window>` with `remaining` (a percentage), `resetsAt` and `windowSeconds`.
-
-| Provider | Windows | Drawn on by |
-|---|---|---|
-| Claude | `session` (5 h), `weekly`, plus per-model weekly buckets | Claude Code |
-| Codex | `session`, `weekly` | Codex |
-| Antigravity | `session` and `weekly`, split into Gemini and non-Gemini | `agy`: Gemini models draw on the Gemini windows; Claude and other models inside `agy` draw on the non-Gemini ones |
-| OpenRouter | credits | agents configured with an OpenRouter key |
-
-- Read the weekly window first: it is the one that stops a run for days.
-- `rateLimitResets.available` counts redeemable resets. Redeeming one, or spending paid credits, needs the person's answer every time.
-- Orchestrating from an agent spends that agent's provider too. When your own provider is low, delegate the token-heavy parts and keep your own turns to reading panes and deciding.
+For a structured worker, use the host's fields and its human confirmation flow. Some workers start the task on creation. Verify the effective record when available. For another CLI, consult its own help before translating any flag.

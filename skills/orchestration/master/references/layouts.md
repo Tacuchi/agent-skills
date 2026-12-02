@@ -1,13 +1,25 @@
 # Even layouts in any orchestrator
 
-Read this before the first split. Checked on macOS on 2026-11-14: Herdr against `hc` 0.1.21 and `herdr-app` 0.1.15, and Orca against 1.4.258 (both first measured on 2026-11-03, against `hc` 0.1.17 and Orca 1.4.245). Paradev, T3 Code and AgentsRoom were read in their help or tool catalog on the same day and not exercised. The installed help wins over this file; the observed behavior wins over the help.
+Read this for a visible grid or to select the host's structured alternative. Use current installed help for operations. The geometry figures below are historical macOS measurements from November 2026.
 
 ## Where the agents go
 
 - Your own tab stays whole: never split it, in any orchestrator.
 - Create a tab for the agents, named after the task, and build the grid there. One agent still gets its own tab.
 - Up to four agents share a tab; more go to further tabs with the same patterns.
+- Count agents only: your own pane is in none of these tabs.
+- **Every agents' tab ends even**: rows of equal height and, inside each row, panes of equal width, measured before any agent starts. No pane may be larger than its neighbors with space left over.
 - The pane a new tab starts with is A.
+
+| Agents in the tab | Layout |
+|---|---|
+| 1 | the whole tab |
+| 2 | two columns, or two rows if the tab is taller than wide |
+| 3 | two rows: two panes on top, one full-width pane below |
+| 4 | two rows of two |
+| 5 to 8 | several tabs with the patterns above: 3+2, 3+3, 4+3, 4+4 |
+
+Never cut three columns: halving leaves 50/25/25. Where the orchestrator can size panes, even out a row with that command instead of rebuilding it.
 
 ## Why these layouts
 
@@ -24,7 +36,7 @@ Orca behaves the same way: in a tab of 122 columns and 61 rows, two rows of two 
 
 ## Minimum pane size
 
-The profile sets the minimum (default 60 columns × 14 rows). Measure the tab before cutting: one pane that fills the tab tells you its size. If the layout for the agent count would give a pane below the minimum, use fewer agents per tab and open another tab with one of the even layouts.
+The profile sets the minimum (default 60 columns × 14 rows). When the tab is shown, measure it before cutting. If it is hidden, defer measurement and report the uncertainty. If the layout for the agent count would give a pane below the minimum, use fewer agents per tab and open another tab with one of the even layouts.
 
 ## Cut order per agent count
 
@@ -36,64 +48,56 @@ Name the first pane of the agents' tab A. Every cut halves the pane named in it.
 | 3 | A stacked → C (below); then A side by side → B. Top: A and B; bottom: C, full width |
 | 4 | A side by side → B; A stacked → C; B stacked → D |
 
-## Herdr
+## Herdr Core and Herdr app
 
-- **Your pane.** In `herdr-app ls`, the entry whose `terminal` equals `$HC_TERMINAL_ID` is your pane, and its tab is yours. Never pass that pane to `pane.split`.
-- **The agents' tab.** `herdr-app do tab.new --name <task> --space <space id> --folder <dir>` prints the new `tab` and `terminal`; the terminal starts in `<dir>`, and `herdr-app ls` gives its pane, which is A. The new tab is shown at once.
-- **Cut.** `herdr-app do pane.split --direction right|down --pane <pane id>`: `right` puts the new pane side by side, `down` stacks it below. It prints the new `pane` and `terminal`; the terminal address works with every `hc` command.
-- **Measure.** `hc get <terminal>` prints `cols` and `rows`. Measure while the agents' tab is shown: a pane in a hidden tab reports a stale size, or 120 × 40 if it was never drawn. `herdr-app status` names the shown tab; `herdr-app do tab.select --id <tab>` shows one.
-- **Even out.** `herdr-app do layout.resize --id <pane id> --weight <n>` sets a pane's share of its row. Give every pane of the row the same weight, then measure again.
-- **Folder trap.** Where a split pane starts depends on the version: on `herdr-app` 0.1.15 it starts in the current folder of the pane you cut; on 0.1.12 it started in the space's folder. Start the agent with `cd '<dir>' && <command>` either way, and check `foreground.cwd` in `hc get <terminal>`.
-- **Start.** `hc send <terminal> "cd '<dir>' && <agent command>"`, then `hc wait <terminal>` and `hc read <terminal> --lines 0` to read the banner.
-- **Avoid `hc run` for visible panes.** `hc run --bg --label herdr.tab=<tab>` also halves the focused pane without letting you choose where, and the terminal is your child: it ends when you end unless started with `--outlive-parent`. Use it for hidden workers only.
-- **Close.** `herdr-app do pane.close --pane <id>` gives the space back to the sibling pane; `herdr-app do tab.close --id <tab> --confirmed true` closes a tab you created, once its panes hold only idle shells.
+Installed guides checked on 2026-12-02 with hc 0.1.23 and herdr-app 0.1.18. Read `hc --skill`, `herdr-app --skill` and `herdr-app commands` for the installed versions.
+
+- Find your space, tab and pane by matching `$HC_TERMINAL_ID` in `herdr-app ls`; never pass that pane to `pane.split`. Create the worker tab in the agreed space with `herdr-app do tab.new --name <task> --space <space> --folder <dir> --focus false`. Record the new terminal and pane. The default reveals the tab.
+- Create plain shells with `herdr-app do pane.split --direction right --pane <owned-pane>` or use `down`. For explicit folder/placement the app also offers `terminal.open`. Its registry lists `pane.swap` for repositioning. A split may inherit a different cwd; verify `foreground.cwd` in `hc get <terminal>` before launch.
+- Measure `cols` and `rows` with `hc get` while the person is viewing that tab. Equalize a row with `herdr-app do layout.resize --id <pane> --weight <n>` for each of its panes.
+- Observed on 2026-12-02: with the person viewing another space, `tab.select` did not reveal the agents' tab and a never-drawn pane reported 120 × 40. Preserve the person's view, use the documented cut order, report sizes as unmeasured and measure when the tab is shown.
+- Launch interactively in a fresh plain shell, verify the banner with `hc read <terminal> --lines 0` and send the brief to that handle. Add `--no-daemon` to Codex launches, including templates.
+- An app-created pane has no master-child relationship. Ask each worker for one completion message and use a background watcher for the agreed report files and targeted `hc get` states. `hc wait --children` covers actual children only.
+- On relaunch, an `hc send` into a shell that already ran an agent was tagged as an hc message and rejected by the shell. Collect its output, verify the pane you own is idle, close it and cut a fresh pane.
+- For a hidden worker, use `hc run --bg` with the task and check `first_message.sent`; child lifetime follows the parent unless `--outlive-parent` is selected. The window opt-in is the `herdr.space` label plus optional `herdr.tab`. Prefer app placement for an exact visible grid.
+- Close an owned idle pane with `herdr-app do pane.close --pane <id>`, or an owned empty/idle workers' tab with `herdr-app do tab.close --id <tab> --confirmed true`. Check for unrelated terminals before closing a whole tab.
 
 ## Orca
 
-- **Your pane.** `$ORCA_TERMINAL_HANDLE` is your pane and `$ORCA_TAB_ID` your tab. Never split that handle.
-- **The agents' tab.** `orca terminal create --worktree <selector> --title <task> --json`; the handle of its first pane, A, is in `result.terminal.handle`. From 1.4.258 the tab opens without taking the focus unless `--focus` is passed. The folder must be an Orca project (`orca project list`); registering a folder is durable, so ask the person first.
-- **Cut.** `orca terminal split --terminal <handle> --direction vertical|horizontal --json`; the new handle is in `result.split.handle`. On macOS 1.4.245 and 1.4.258 and on Windows 1.4.218, `vertical` puts the new pane side by side and `horizontal` stacks it below. The guide of 1.4.258 says the same; older guides said the opposite. Measure after the first cut before repeating it.
-- **Measure.** `orca terminal send --terminal <handle> --text "stty size" --enter`, then `orca terminal read --terminal <handle>`: it prints rows, then columns. Do it while the panes still hold plain shells and with the tab shown: a pane in a tab that is not shown reports 24 × 80 or a stale size. `orca terminal switch --terminal <handle>` shows the tab.
-- **Start.** `orca terminal send --terminal <handle> --text "cd '<dir>' && <agent command>" --enter`, then `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 90000` and read `wait.satisfied`.
-- **Layout tree.** `orca terminal list --worktree <selector> --include-visual-layouts --json` shows the split tree without sizes; use it to find panes, and `stty size` to check evenness.
-- **Close.** `orca terminal close --terminal <handle> --tab` closes a whole tab you created. Never close `$ORCA_TERMINAL_HANDLE`.
+Determine the executable through the installed Orca guide; outside Orca on Linux the IDE executable is normally `orca-ide`. Read its version-matched terminal guide before using it. The examples here use `orca`. Use the supervised guide for a result-bearing dispatch.
+
+- Identify your own `ORCA_TERMINAL_HANDLE` and `ORCA_TAB_ID`. Target the local environment explicitly. `orca terminal create --environment local --worktree <selector> --title <task> --json` does not normally take focus; verify whether the UI adopted the returned handle. Use an existing registered workspace. Registering a folder is a durable change: ask the person first.
+- Take the first handle from `result.terminal.handle`. Run `orca terminal split --environment local --terminal <handle> --direction vertical --json` for side-by-side panes, or use `horizontal` for stacked panes. Inspect the receipt for `result.split.handle`. On timeout use the returned `--retry-split <leafId>`.
+- `terminal list --include-visual-layouts` returns topology. Read `stty size` from a plain shell in the shown tab for rows and columns; a pane in a tab that is not shown reported 24 × 80 or a stale size. Preserve the person's focus if it is hidden. Old Windows split timeouts and geometry measurements above are historical observations.
+- Launch through `terminal send --terminal <handle> --text "<command>" --enter`, wait with `terminal wait --terminal <handle> --for tui-idle --timeout-ms 90000` and inspect `wait.satisfied`. Use `terminal read --terminal <handle> --screen --json` for the banner. Verify the returned source.
+- For supervised work, use `orchestration worker-start --environment local`, the worker receipt and the host's wake mechanism. A chat worker may have no terminal. Use `orchestration worker-read --dispatch <id>`.
+- `terminal close --terminal <handle> --tab` closes the whole tab. Close only an owned tab whose results are collected and whose panes are idle.
 
 ## Paradev
 
-Read in the `--help` of `superset` 2.0.8, not exercised: check the first tab, the first cut and the first measurement before repeating them.
+Read in the vendor's command reference, not exercised: check the first tab, the first cut and the first measurement before repeating them. The current CLI is `paradev` with `superset` as a compatibility alias. The [command reference](https://docs.paradev.com/cli/cli-reference) documents pane commands with required workspace and local host default. Workspace and terminal commands offering `--local` can default to cloud. Pin local placement for those calls.
 
-- **Your pane.** `$SUPERSET_PANE_ID` is your pane and `$SUPERSET_TAB_ID` your tab, in the workspace `$SUPERSET_WORKSPACE_ID`. Never split that pane.
-- **The agents' tab.** `superset panes new-tab --workspace <id>` opens a tab with a terminal; it is selected only with `--focus`.
-- **Cut.** `superset panes split --workspace <id> --pane <pane id> --direction right|left|down|up`.
-- **Even out.** `superset panes equalize --workspace <id> --tab <tab id>` gives the panes of a tab equal space; `superset panes resize --pane <pane id> --ratio <0.05 to 0.95>` sets one pane's share of its split.
-- **Measure.** `superset terminals send --terminal <id> --text "stty size"`, then `superset terminals read --terminal <id>`: rows, then columns.
-- **Start.** `superset terminals send --terminal <id> --text "cd '<dir>' && <agent command>"`, then `superset terminals read` for the banner.
-- **Close.** `superset panes close --pane <id>` ends the pane and its terminal.
-- **Local.** Pass `--local` where a command offers it: several default to the cloud when the account has cloud workspaces, and that is a remote placement.
+- Identify the workspace, tab and pane from the installed terminal integration; older wrappers exposed `SUPERSET_WORKSPACE_ID`, `SUPERSET_TAB_ID` and `SUPERSET_PANE_ID`. Verify against the layout.
+- Create with `paradev panes new-tab --workspace <w>` (optional `--focus`). Cut with `paradev panes split --workspace <w> --pane <p> --direction right` or `down`.
+- `paradev panes equalize --workspace <w> --tab <tab>` evens the grid. `paradev panes resize --workspace <w> --pane <p> --ratio <fraction>` accepts 0.05–0.95.
+- Measure via `paradev terminals send --workspace <w> --terminal <t> --local --text "stty size"` and `paradev terminals read --workspace <w> --terminal <t> --local`. Use the same targeted send/read for launch and banner verification.
+- Close only an owned idle pane with `paradev panes close --workspace <w> --pane <p>`.
 
 ## T3 Code
 
-Read in the `--help` of the `t3` CLI 0.1.9 and in the notes bundled with the app, not exercised.
+Each worker is a thread. In the [v0.1.13 thread CLI](https://github.com/pingdotgg/t3code/blob/v0.1.13/apps/server/src/cli/thread.ts), starting a thread starts work. When the person requests a top-level thread, `t3 thread start <project> "<brief>" --provider <id> --model <slug> --json` accepts repeated `--option id=value`, e.g. `reasoningEffort=high` for Codex or `effort=high` for Claude. Inspect the selected provider's options. Check the returned thread and observed settings.
 
-- There are no panes or tabs to arrange: each agent is a thread of a project, so your own view is never split.
-- **Start.** `t3 thread start <project> "<brief>" --provider <id> --model <slug> --json` prints the thread id and starts work at once; there is no shell to prepare and no banner to read first.
-- **Follow.** `--wait` on `start` or `send` exits 1 if the run fails and 2 if the thread waits for an answer; `t3 thread show <thread> --messages <n>` reads it.
-- **Mode.** The CLI has no effort or permission flag: report what the thread shows, and the rest as not verifiable.
-- Inside a T3 Code thread, follow the notes the app gives you: in 0.1.9 delegated work goes through `delegate_task`, and new top-level threads only when the person asks for one.
+Inside a T3 thread, use the installed orchestration guidance. Eligible same-provider work can use a native subagent. Cross-provider, background, separate-checkout or specially configured work uses `delegate_task`. Call `orchestrator_capabilities` before the first delegate and follow its `next`. For CLI threads, `--wait` on start/send exits 1 on failure and 2 on pending input. Inspect the request and its supported answer channel.
 
 ## AgentsRoom
 
-Read in the tool catalog bundled with the app 1.270.0, not exercised.
+Installed MCP schema 1.302.0. `agents_spawn` creates a worker with its brief; each call requires the person's confirmation. An existing teammate takes `agents_send` and local parallel work can use the host's native facility. A decline is final.
 
-- The app gives each spawned agent its own tab: there is nothing to cut, and your own tab stays whole.
-- **Start.** `agents_spawn` with the brief; the person confirms every call on a card in your tab, and a decline is final.
-- **Follow.** `agents_spawned_wait` until a run settles, then read its `report`; `agents_spawned_list` for the runs you opened.
-- **Close.** `agents_close` for runs you opened, once they reported.
-- The catalog keeps `agents_spawn` for when the person asked for another agent and points to your host's subagents for parallel work of your own: prefer those when the person did not ask for agents in the app.
+Use the spawn's `provider`, `model`, `reasoningEffort` and `accountProfileId` when authorized. Omit `machine` for local; `useWorktree` requires `worktreeBranch`. Follow local owned runs with `agents_spawned_list`, `agents_spawned_get` and `agents_spawned_wait`. Remote runs use the remote machine's agent list. Surface a held reason, route human input to the person and verify the report before `agents_close`.
 
 ## Any other orchestrator
 
-For an orchestrator with no section above (a tmux wrapper, an IDE's agent panel), read its installed help and answer every row before the first command:
+For an orchestrator with no section above (a tmux wrapper, an IDE's agent panel), read its installed help before the first mutation and establish these primitives:
 
 | Primitive | Establish from the help |
 |---|---|
@@ -113,7 +117,7 @@ For an orchestrator with no section above (a tmux wrapper, an IDE's agent panel)
 
 ## Check before launching
 
-1. Measure every pane, with its tab shown.
+1. Measure each visible pane in the shown tab. If the person is viewing another space, defer the measurement and report that fact.
 2. Inside each row, every pane must have the same columns, give or take one for the divider.
 3. Every row must have the same rows, give or take one.
 4. If a check fails, even the row out where the orchestrator can size panes; otherwise close the panes you created in that tab and rebuild with the cut order above.
