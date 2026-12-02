@@ -18,7 +18,8 @@
       "prefixes": [
         "./mvnw test",
         "./mvnw verify",
-        "./gradlew",
+        "./gradlew test",
+        "./gradlew check",
         "npm test",
         "npm run test",
         "pnpm test",

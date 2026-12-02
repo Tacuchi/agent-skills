@@ -1,6 +1,6 @@
 ---
 name: software-testing
-description: "Use whenever tests are in play — writing, adding, naming, structuring, or running them, or deciding how to verify a change — in any stack, even when the user only says 'add tests' without details, and keep it in force across the session. Picks the level (unit/integration/e2e), resolves the configured runner and command from the detected stack (Maven/Gradle/Angular/Node — committed wrapper or package script, never plain mvn), guides naming and structure ([method]_[scenario]_[result], AAA, TestBuilder), and requires a regression test for every bugfix (red before, green after). Always asks before running a test runner — never launches it without explicit confirmation. Low or absent coverage is a gap to remediate, never a pattern to copy (no skipTests=true, no contextLoads-only). Optional complements, if available: the `coding-standards` skill (and the `java-spring-standards` skill or the `angular-standards` skill) for authoring the code under test; the `git-conventions` skill for commit conventions."
+description: "Plans and runs tests in any stack: picks the level (unit, integration, e2e), resolves the repository's own runner command, requires a red-then-green regression test for every bugfix, makes tests fail against a broken version before trusting them, proves a failure preexisted against an untouched base, and treats missing coverage as debt, never as a pattern to copy. Use when writing, naming, structuring or running tests, or deciding how to verify a change. Asks once per session before running the runner. Not for property-based tests or for authoring the code under test."
 ---
 
 # software-testing — Test strategy and execution
@@ -21,7 +21,7 @@ Run this once, when the skill loads and before its other steps. It keeps the ses
 
 Reason about tests: which level to apply, with which command, with which naming/structure convention. **It never runs tests autonomously** — it first asks the human whether to run them, whether they will run them manually, or whether none are needed.
 
-This skill covers **how to test**. If available, the style of the code under test can come from the `coding-standards` skill (+ the `java-spring-standards` skill / the `angular-standards` skill), and commits from the `git-conventions` skill.
+This skill covers **how to test**. If available, the style of the code under test can come from the `coding-standards` skill (+ the `java-spring-standards` skill / the `angular-standards` skill), and commits from the `git-conventions` skill. Property-based tests belong to a property-testing skill, if one is installed.
 
 ## Knowledge
 
@@ -37,6 +37,8 @@ Run the tests?
 ```
 
 Skip the question only if the user already asked to run them, or in a validation step the user explicitly requested.
+
+An answer of "yes, run them" covers the rest of the session for the same resolved command and level. Ask again for another level (e2e/full), for a command that is not the one already approved, or after the person says to stop.
 
 ### Verification-first (bugfix => regression test)
 
@@ -109,44 +111,12 @@ Three universal levels, adapted to the detected stack:
 Detect the stack, test engine, runner version and command from the repository's manifests, build
 files, wrapper, package-manager declaration and test configuration. Those declarations are the
 current compatibility baseline; never add or upgrade a runner merely because it appears in an
-example below. For a new project or explicit runner/toolchain migration, use the `version-evolution`
+example in this skill or its references. For a new project or explicit runner/toolchain migration, use the `version-evolution`
 skill if it is available, and select a supported release compatible with the chosen language/framework baseline.
 
 **Never use global `mvn`/`gradle` — always the committed wrapper.** If an existing repository lacks
 one, report that reproducibility gap. A new project must generate, pin and commit its wrapper before
 the first verification command.
-
-#### Spring Boot (Maven)
-
-| Level | Typical scope | Command |
-|---|---|---|
-| a) Unit | configured Java test engine + mocking library | `./mvnw test -Dtest=ClassTest` |
-| b) Integration | configured controller/API test support | `./mvnw test` |
-| c) Full | configured full-context/integration suites | `./mvnw verify` |
-
-> Windows: `mvnw.cmd` instead of `./mvnw`.
-
-#### Spring Boot (Gradle)
-
-| Level | Command |
-|---|---|
-| a) Unit | `./gradlew <declared-unit-task> --tests ClassTest` when that task supports filtering |
-| b) Integration | `./gradlew <declared-integration-task>` |
-| c) Full | `./gradlew <declared-verification-task>` |
-
-Resolve the placeholders from tasks registered by the target build. `test`, `integrationTest` and
-`check` are common examples, not guaranteed task names.
-
-#### Angular
-
-| Level | Typical scope | Command |
-|---|---|---|
-| a) Unit | configured Angular unit runner | the repository's `test` script with its supported non-watch flag |
-| b) Integration | configured Angular component test support | the repository's `test` script with its supported non-watch flag |
-| c) Full | configured browser/e2e runner, if present | the repository's e2e script |
-
-Karma/Jasmine, Jest, Vitest, Cypress and Playwright are examples found in different generations,
-not defaults to install. Use only the runner and flags supported by the selected Angular builder.
 
 #### Generic Node / TypeScript
 
@@ -163,60 +133,17 @@ not defaults to install. Use only the runner and flags supported by the selected
 3. `package.json` → honor `packageManager`, lockfile and scripts; use the declared package manager.
 4. `angular.json` → inspect its test/e2e builders when scripts delegate to the Angular CLI.
 
+Stack detail, read only when it applies:
+
+- Read `references/java.md` when the repository has `mvnw` or `gradlew`: Maven and Gradle commands per level, Java naming and the TestBuilder pattern.
+- Read `references/angular.md` when the repository has `angular.json`: Angular commands per level and spec naming.
+
 If the manifest has no runnable command for the requested level, report the missing configuration;
 do not silently substitute a globally installed tool or introduce a historical runner.
 
 ### Naming conventions
 
-**Java:** class `[Target]Test.java`, method `[method]_[scenario]_[result]`. Arrange-Act-Assert structure. `@Mock` for collaborators, `@InjectMocks` for the SUT.
-
-```java
-@Test
-void active_cronInactive_throwsException() {
-    // Arrange
-    var parameter = new ParameterDTO(/* ... inactive status ... */);
-    when(parameterService.findByAppCode(APP, PRM_CRON))
-            .thenReturn(parameter);
-    // Act + Assert
-    assertThrows(BusinessException.class,
-            () -> validateCronService.active(PRM_CRON));
-}
-```
-
-> Note: existing code may use ad-hoc names (`testActive_CronActive`); prefer the `[method]_[scenario]_[result]` pattern for new cases.
-
-**Angular / TypeScript:** file `[name].spec.ts`, `describe` / `it` blocks. `TestBed` for components; `it` messages describe the behavior, not the implementation.
-
-```typescript
-describe('AuthService', () => {
-  it('should return a token on login', () => {
-    // Arrange / Act / Assert
-  });
-});
-```
-
-### TestBuilder pattern (Java)
-
-Build reusable fixtures without coupling tests to the production constructor. Useful with entities/DTOs that carry audit or status fields:
-
-```java
-public class RequestTestBuilder {
-    private Integer status = 1;           // 1 = active (soft status)
-    private String document = "12345678";
-
-    public static RequestTestBuilder builder() { return new RequestTestBuilder(); }
-
-    public RequestTestBuilder document(String v) { this.document = v; return this; }
-    public RequestTestBuilder status(Integer v)  { this.status = v;   return this; }
-
-    public Request build() {
-        var r = new Request();
-        r.setDocument(document);
-        r.setStatus(status);
-        return r;
-    }
-}
-```
+Name a test by the behavior it checks, with an Arrange-Act-Assert body; for Java, `[method]_[scenario]_[result]`. New cases follow the pattern even where existing code uses ad-hoc names. Stack detail lives in the references listed under "Automatic resolution".
 
 ### Level selection prompt (shown to the human, in the user's language)
 
