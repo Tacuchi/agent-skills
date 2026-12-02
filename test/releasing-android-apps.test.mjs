@@ -63,7 +63,7 @@ test('check-listing.py fails when a field exceeds its character limit', (t) => {
   assert.match(result.stdout, /full: \d+\/4000 OK/);
 });
 
-test('check-listing.py fails when default forbidden download terms appear', (t) => {
+test('check-listing.py fails when default forbidden media-ripping terms appear and allows ordinary download copy', (t) => {
   const { dir, file } = makeListing(t, {
     name: 'Pocket Audio Mixer',
     short: 'Download any video clip and turn it into a ringtone.',
@@ -71,7 +71,14 @@ test('check-listing.py fails when default forbidden download terms appear', (t) 
   });
   const result = runCheckListing([file], dir);
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /short: forbidden term matched \('Download'\)/);
+  assert.match(result.stdout, /short: forbidden term matched \('Download any video'\)/);
+
+  const legitimate = runCheckListing([
+    '--name', 'Audio Studio',
+    '--short', 'Download offline language packs cleanly.',
+    '--full', 'Works locally on your phone.',
+  ], root);
+  assert.equal(legitimate.status, 0, legitimate.stdout + legitimate.stderr);
 });
 
 test('check-listing.py supports direct flags, custom forbidden patterns, and opting out of defaults', () => {
@@ -86,7 +93,7 @@ test('check-listing.py supports direct flags, custom forbidden patterns, and opt
 
   const allowed = runCheckListing([
     '--name', 'Audio Studio',
-    '--short', 'Download offline language packs cleanly.',
+    '--short', 'Save video clips from your own camera roll.',
     '--full', 'Works locally on your phone.',
     '--no-default-forbidden',
   ], root);
@@ -113,4 +120,30 @@ test('emulator-ui.sh --help prints English usage and exits 0', () => {
   assert.match(result.stdout, /Usage: emulator-ui\.sh/);
   assert.match(result.stdout, /\bdump\b[\s\S]*\btap\b[\s\S]*\bshot\b/);
   assert.match(result.stdout, /ANDROID_HOME/);
+});
+
+test('emulator-ui.sh reports android CLI errors cleanly without a Python traceback and validates tap index', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'releasing-android-apps-cli-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const fakeCli = join(dir, 'fake-android');
+  writeFileSync(fakeCli, '#!/bin/sh\necho "no connected Android device" >&2\nexit 1\n', { mode: 0o755 });
+
+  const dumpFail = spawnSync('sh', [emulatorUi, 'dump'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 10000,
+    env: { ...process.env, ANDROID_CLI: fakeCli },
+  });
+  assert.equal(dumpFail.status, 1);
+  assert.match(dumpFail.stderr, /no connected Android device/);
+  assert.doesNotMatch(dumpFail.stderr, /Traceback/);
+
+  const badIndex = spawnSync('sh', [emulatorUi, 'tap', 'Save', 'abc'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 10000,
+    env: { ...process.env, ANDROID_CLI: fakeCli },
+  });
+  assert.equal(badIndex.status, 2);
+  assert.match(badIndex.stderr, /non-negative integer/);
 });

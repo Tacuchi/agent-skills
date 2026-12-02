@@ -48,9 +48,9 @@ Use `--forbidden "<pattern>"` (repeatable) or `--forbidden-file <path>` to add p
 
 | Asset | Specification | Notes |
 |---|---|---|
-| App icon | 512 x 512 px, PNG | No transparency issues; matches launcher identity |
-| Feature graphic | 1024 x 500 px, PNG or JPEG | Keep key art away from edges (safe margin) |
-| Phone screenshots | 2 to 8 images, 320-3840 px per side | 16:9 or 9:16 aspect ratio |
+| App icon | 512 x 512 px, 32-bit PNG (with alpha), max 1024 KB | Matches launcher identity |
+| Feature graphic | 1024 x 500 px, JPEG or 24-bit PNG (no alpha) | Keep key art away from edges (safe margin) |
+| Phone screenshots | 2 to 8 images, 320-3840 px per side, max 2.3x aspect ratio, JPEG or 24-bit PNG (no alpha), up to 8 MB each | Strip alpha from `adb screencap -p` output before upload; include 9:16 portrait or 16:9 landscape (at least 4 at 1080 px+ in 9:16 or 16:9 to qualify for Play recommendations) |
 | Foreground-service demo video | Short MP4 (typically 15-45 s) | Upload to YouTube as **Unlisted** for the Play Console declaration |
 
 ### Capture guidelines (Agent on emulator)

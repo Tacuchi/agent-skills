@@ -63,7 +63,7 @@ Do not waste time trying to drive an OEM phone via `adb shell input`. Instead:
 3. Have the person manually exercise core journeys on the phone: cold start, runtime permission prompts, background playback/service with screen locked, headphone plug/unplug, share intents from other apps, and light/dark switching.
 4. Confirm zero `FATAL EXCEPTION`, zero `ANR`, and no unexpected `Killing` lines from OEM battery managers.
 
-## 4. Android 16 (API 36) Media3 media-card behavior
+## 4. Optional: Android 16 (API 36) Media3 media-card behavior (media apps only)
 
 Verified on Android 16 (API 36) with Media3 1.11.1:
 

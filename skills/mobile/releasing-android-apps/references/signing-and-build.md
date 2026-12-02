@@ -74,7 +74,7 @@ Wire the signing config, R8 reduction, and fail-fast task guard:
 ```kotlin
 android {
     defaultConfig {
-        targetSdk = 36 // Required for new Play apps since August 31, 2026
+        targetSdk = 36 // Required for new Play apps and updates (phones/tablets) since August 31, 2026
         versionCode = 1
         versionName = "0.1.0"
     }
@@ -135,7 +135,7 @@ R8 minification and resource shrinking frequently strip reflection targets, seri
    adb logcat -c
    adb logcat | grep -E "FATAL EXCEPTION|ANR in <package>"
    ```
-4. Fix any missing keep rules in `app/proguard-rules.pro` and repeat until clean.
+4. Fix any missing keep rules in `app/proguard-rules.pro` and repeat until clean. If an R8 keep-rule analyzer is installed, run it after the emulator pass to spot redundant or overly broad rules.
 5. Delete the temporary directory containing the throwaway keystore and properties file.
 
 ## 5. Production bundle and native debug symbols
@@ -143,3 +143,9 @@ R8 minification and resource shrinking frequently strip reflection targets, seri
 - When the person is ready to upload, they run `./gradlew bundleRelease` locally with their real `~/.android-keys/<app>-upload.properties`. The output bundle is `app/build/outputs/bundle/release/app-release.aab`.
 - Increment `versionCode` for every upload to Play Console (even across internal and closed tracks).
 - If the app includes native libraries (`.so`), Play Console warns when native debug symbols are absent. This warning is non-blocking for initial internal/closed tests; to clear it on the next build, add `ndk { debugSymbolLevel = "SYMBOL_TABLE" }` (or `"FULL"`) inside `buildTypes.release`.
+- **16 KB memory page-size check (native `.so` code only):** apps targeting Android 15 (API 35) and higher must support 16 KB memory page sizes on 64-bit devices (updates without 16 KB support are blocked starting February 1, 2027). Pure Java/Kotlin apps already support 16 KB devices. When shipping `.so` files (directly or through SDKs), build with NDK r28+ and AGP 8.5.1+, verify alignment in Android Studio's APK Analyzer, and check the built bundle with:
+  ```sh
+  bundletool dump config --bundle=app/build/outputs/bundle/release/app-release.aab | grep alignment
+  ```
+  Confirm `PAGE_ALIGNMENT_16K` appears (not `PAGE_ALIGNMENT_4K`).
+- **Play Billing Library check:** if the project declares `com.android.billingclient:billing`, confirm it is version 8 or later (version 7 expired August 31, 2026, with its extension deadline on November 1, 2026; version 8 is supported until August 31, 2027 and version 9 until August 31, 2028). Upgrade before bundling (use a Play Billing upgrade tool if installed).

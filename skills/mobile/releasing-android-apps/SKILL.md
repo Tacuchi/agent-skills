@@ -1,6 +1,6 @@
 ---
 name: releasing-android-apps
-description: "Guides an Android app from repository to Google Play closed test and production access: Play Console account verification, upload keystore outside the repository, R8 release bundle validation, privacy policy page, store listing assets and copy checks, Play Console declarations (data safety, foreground service, IARC content rating, target audience, trader status, AI assets), internal testing, 12-tester 14-day closed test, and emulator plus real-device checks. Use when preparing an Android app for Google Play, signing an .aab release bundle, filling Play Console forms, checking store listing limits, or verifying a release build on an emulator or phone. Not for writing Android features, Gradle upgrades, or Play Billing integration; before making a private repository public for a privacy policy page, the `security-practices` skill helps if available."
+description: "Takes an Android app from repository to Google Play: Play Console account verification, upload keystore, AAB release bundle checks, privacy policy, store listing assets and copy, data safety and the other Play Console declarations, internal testing, the closed testing that unlocks production access, and emulator and real-device checks. Use when preparing an app for Google Play, signing an .aab, filling Play Console forms, checking store listing limits or verifying a release build. Not for writing Android features, Gradle upgrades or Play Billing integration."
 ---
 
 # Releasing Android apps to Google Play
@@ -11,7 +11,7 @@ Take an Android app from a working repository to a Google Play closed test and p
 
 - **Two roles on every step:** the **Agent** edits build config, validates release builds with throwaway keys, captures emulator assets, drafts copy, and builds evidence sheets; the **Person** verifies identity and device, creates the real upload key, holds all passwords, approves every legal or irreversible Play Console choice, and submits releases.
 - **Never touch real signing secrets:** never generate, read, or ask the person to paste real keystore passwords in chat, and never commit a `.jks`/`.keystore` or signing `.properties` file to the repository — the upload key controls all future app updates.
-- **Never run password prompts in non-interactive agent shells:** commands that prompt on a TTY (`keytool`, `ssh-keygen`, `passwd`) fail or abort with empty input under non-interactive `!` prefixes; have the person run them in a normal interactive terminal.
+- **Never run password prompts in non-interactive agent shells:** commands that prompt on a TTY (`keytool`, `ssh-keygen`, `passwd`) fail or abort with empty input in non-interactive agent shells (for example `!` shell shortcuts); have the person run them in a normal interactive terminal.
 - **Explicit human approval for irreversible or legal actions:** never submit or confirm trader status, package name (`applicationId`), free vs. paid pricing, IARC terms and rating contact email, repository visibility changes, or track publication without the person's explicit go-ahead.
 - **Live Play Console wins:** Play rules and form wording evolve; whenever a live Play Console prompt differs from a checklist, follow the current console text.
 
@@ -35,7 +35,7 @@ Follow the steps sequentially. Start the closed test as soon as the first signed
 
 1. Complete Play Console onboarding tasks: government ID verification (matching the payments profile), real Android device verification (Android 10 or newer, unrooted, using the Play Console mobile app), and contact phone verification last.
 2. Choose the public developer display name.
-3. **Legal gate — Trader status:** declare trader vs. non-trader before creating the app. As a non-trader, EU/UK users see only email and country; as a trader, name, address, and phone are shown. Misdeclaring non-trader status can lead to app removal. Read [references/play-console.md](references/play-console.md) for details.
+3. **Legal gate — Trader status:** declare trader vs. non-trader (mandatory for new accounts at creation and for all active accounts by February 1, 2027). From March 1, 2027, traders display contact details (including address and phone for individual trader accounts) and Terms of Service globally plus developer name in "Offered by" in EEA/UK, while non-traders show an EEA/UK consumer-rights notice. Misrepresenting trader status can cause global app removal or account termination. Read [references/play-console.md](references/play-console.md) for details.
 
 ### 2. Upload signing outside the repository (Person + Agent)
 
@@ -46,10 +46,13 @@ Follow the steps sequentially. Start the closed test as soon as the first signed
 
 ### 3. Reduced release build validated on an emulator (Agent)
 
-1. Verify `targetSdk` meets Google Play's current requirement for new apps (Android 16 / API 36 since August 31, 2026).
-2. Enable R8 (`isMinifyEnabled = true`, `isShrinkResources = true`), set `versionCode` and `versionName`, and point Gradle at a **temporary throwaway keystore** in a temp directory — never the real upload key.
-3. Build the release bundle and APK, install the release APK on an emulator, and walk every core flow while watching `logcat` for `FATAL EXCEPTION`, missing classes, or reflection breaks.
-4. Delete the temporary keystore after validation. Note that missing native debug symbols trigger a non-blocking Play warning (addressable in a later upload). Read [references/signing-and-build.md](references/signing-and-build.md) when setting up R8 and throwaway-key verification.
+1. Verify `targetSdk` meets Google Play's current requirement for new apps and app updates (phones/tablets: Android 16 / API 36 since August 31, 2026; Wear OS and Android Automotive OS: API 35+; Android TV and Android XR: API 34+).
+2. Check two release-blocking compatibility gates before bundling:
+   - **16 KB memory page sizes (native `.so` code only):** apps targeting API 35+ on 64-bit devices must support 16 KB page sizes (updates without 16 KB support are blocked starting February 1, 2027; pure Java/Kotlin apps already pass). Verify native libraries with NDK r28+, AGP 8.5.1+, and `bundletool` or APK Analyzer.
+   - **Play Billing Library version:** if `com.android.billingclient:billing` is declared, confirm it is **v8 or later** (version 7 reached its update deadline on August 31, 2026 and its extension deadline on November 1, 2026); upgrade it before bundling if older.
+3. Enable R8 (`isMinifyEnabled = true`, `isShrinkResources = true`), set `versionCode` and `versionName`, and point Gradle at a **temporary throwaway keystore** in a temp directory — never the real upload key.
+4. Build the release bundle and APK, install the release APK on an emulator, and walk every core flow while watching `logcat` for `FATAL EXCEPTION`, missing classes, or reflection breaks.
+5. Delete the temporary keystore after validation. Note that missing native debug symbols trigger a non-blocking Play warning (addressable in a later upload). Read [references/signing-and-build.md](references/signing-and-build.md) when setting up R8, 16 KB verification, and throwaway-key checks.
 
 ### 4. Privacy policy page (Agent drafts, Person approves and publishes)
 
@@ -64,13 +67,13 @@ Follow the steps sequentially. Start the closed test as soon as the first signed
    ```sh
    python3 <skill-dir>/scripts/check-listing.py <path-to-listing.md>
    ```
-3. **Agent:** prepare the 512 x 512 icon, 1024 x 500 feature graphic, 2 to 8 phone screenshots (320-3840 px per side), and any foreground-service demo video (`adb shell screenrecord`) on the emulator using synthetic sample data only — zero personal data and zero third-party logos.
+3. **Agent:** prepare the 512 x 512 icon (32-bit PNG with alpha), 1024 x 500 feature graphic (JPEG or 24-bit PNG without alpha), 2 to 8 phone screenshots (320-3840 px per side, max 2.3x aspect ratio, JPEG or 24-bit PNG without alpha), and any foreground-service demo video (`adb shell screenrecord`) on the emulator using synthetic sample data only — zero personal data and zero third-party logos.
 4. **Person:** review and approve every text and image, and note which graphic assets were created or edited with AI tools. Read [references/store-material.md](references/store-material.md) when preparing copy or visual assets.
 
 ### 6. App creation and Play Console forms (Person decides and submits, Agent prepares evidence)
 
 1. **Person — Irreversible gates at app creation:** creating the app locks the **package name (`applicationId`)** permanently and locks **Free** pricing permanently (a free app cannot become paid later).
-2. **Person (using the Agent's evidence sheet):** complete all App content declarations: privacy policy URL, Data safety (data processed and stored solely on the device is not "collected"), foreground service types (with an Unlisted YouTube demo video), target audience (including children adds extra requirements), ads, app access, government/financial/health declarations, and the store listing's AI-generated assets declaration.
+2. **Person (using the Agent's evidence sheet):** complete all App content declarations: privacy policy URL, Data safety (data processed and stored solely on the device is not "collected"; apps that allow account creation must also provide both an in-app deletion path and a web deletion URL), foreground service types (with an Unlisted YouTube demo video), target audience (including children adds extra requirements), ads, app access, government/financial/health declarations, and the store listing's AI-generated assets declaration.
 3. **Person — Legal gate (IARC):** the content-rating questionnaire accepts IARC terms of use and asks for a contact email shared with rating authorities; the person must review and submit it.
 4. If a browser agent assists with form entry, remember that file pickers only accept files inside the session's allowed working directories, and the person must review and submit every legal or irreversible screen. Read [references/play-console.md](references/play-console.md) when filling Play Console forms.
 
@@ -94,15 +97,14 @@ Follow the steps sequentially. Start the closed test as soon as the first signed
 
 ## Emulator and real-device testing
 
-1. Run automated UI walks, dark/light theme checks, and screenshot captures on the **emulator first**. Use the bundled helper to inspect visible nodes, tap by label, and capture PNGs:
+1. Run automated UI walks, dark/light theme checks, and screenshot captures on the **emulator first**. Use the bundled helper (requires `adb` and Google's `android` CLI — or call native `android layout --flat`, `android input tap`, and `android screen capture -o <output.png>` directly) to inspect visible nodes, tap by label, and capture PNGs:
    ```sh
    <skill-dir>/scripts/emulator-ui.sh dump
    <skill-dir>/scripts/emulator-ui.sh tap "<visible label>"
    <skill-dir>/scripts/emulator-ui.sh shot <output.png>
    ```
 2. Run a final **manual pass on a real phone** while watching `logcat` for crashes, ANRs, and background kills (`FATAL EXCEPTION`, `ANR in <package>`, `Killing .*<package>`). Several OEM Android skins (such as HyperOS) ignore `adb shell input` taps unless a vendor-account-gated toggle is enabled, and screen-mirroring daemons can also block `adb input` while `am start` intents still work.
-3. **Android 16 (API 36) media-card gotcha:** with Media3 `MediaSessionService`, swiping away a paused media notification on API 36 only hides the card without delivering `stop` to the service. Expose an explicit `CommandButton` (for example "Close") backed by a `SessionCommand` that stops playback and releases the session.
-4. Read [references/device-testing.md](references/device-testing.md) when running emulator scripts, debugging OEM phone input issues, recording foreground-service videos, or handling Android 16 media notifications.
+3. Read [references/device-testing.md](references/device-testing.md) when running emulator scripts, debugging OEM phone input issues, recording foreground-service videos, or handling Android 16 Media3 media notifications.
 
 ## Final reminders
 

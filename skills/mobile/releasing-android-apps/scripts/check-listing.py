@@ -18,12 +18,12 @@ DEFAULT_LIMITS = {
 }
 
 DEFAULT_FORBIDDEN = [
-    r"download",
-    r"downloader",
-    r"save\s+videos?",
-    r"video\s+saver",
-    r"rip\s+videos?",
-    r"grab\s+videos?",
+    r"\bdownload(?:er)?\s+(?:any\s+)?(?:videos?|music|tracks?|streams?|from\s+(?:youtube|tiktok|instagram))\b",
+    r"\bvideo\s+downloader\b",
+    r"\bsave\s+videos?\b",
+    r"\bvideo\s+saver\b",
+    r"\brip\s+videos?\b",
+    r"\bgrab\s+videos?\b",
 ]
 
 

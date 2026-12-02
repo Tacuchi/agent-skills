@@ -17,7 +17,7 @@ Never submit, toggle, or confirm any row below without the person's explicit dec
 
 | Decision | Where in Play Console | Why it requires explicit human approval |
 |---|---|---|
-| **Trader status** | Account setup (before creating the app) | Legal disclosure under EU/UK rules. Non-traders show only email and country in EU/UK; traders show full name, physical address, and phone. Falsely claiming non-trader status can cause app removal. |
+| **Trader status** | Account setup (before creating the app) | Legal disclosure under EEA/UK rules, mandatory for all active accounts (new accounts at creation; existing accounts by February 1, 2027). Starting March 1, 2027, traders display contact details (including physical address and phone for individual trader accounts) and a Terms of Service link globally, plus their developer/trader name in "Offered by" in the EEA and UK; non-trader listings inform EEA/UK users that consumer protection laws do not apply. Misrepresenting trader status can cause global app removal or account termination. |
 | **Package name (`applicationId`)** | Create app | Permanently bound to the Play Console app entry at creation time; cannot be changed later. |
 | **Free vs. Paid** | Create app / Pricing | An app created as Free can never be converted to Paid later. |
 | **IARC content rating** | App content -> Content rating | Submitting the questionnaire accepts IARC terms of use and shares a developer contact email with rating authorities. |
@@ -26,7 +26,7 @@ Never submit, toggle, or confirm any row below without the person's explicit dec
 
 ## 3. App content declarations and evidence sheet
 
-Before the person opens Play Console, the **Agent** builds a local evidence sheet (for example `store/forms.md`) mapping every declaration to the exact files in the repository so answers match the shipped binary.
+Before the person opens Play Console, the **Agent** builds a local evidence sheet (for example `store/forms.md`) mapping every declaration to the exact files in the repository so answers match the shipped binary. If an automated Play Policy static auditor is installed, run it before drafting `store/forms.md`.
 
 ### Data safety
 
@@ -34,6 +34,7 @@ Before the person opens Play Console, the **Agent** builds a local evidence shee
 - Under Google Play's Data safety definitions, data processed and stored strictly on the device (`filesDir`, Room, `SharedPreferences`) is **not** counted as "collected".
 - If the app only makes user-initiated fetches of public metadata (such as YouTube oEmbed for a pasted public URL) without user identifiers or telemetry, document both the Data safety rationale and the fact that the remote server still receives the URL and device IP (and disclose that in the privacy policy).
 - If any data is collected or transmitted, confirm HTTPS encryption in transit and document how users can request deletion.
+- **Account deletion:** if the app enables account creation, provide both an in-app path to delete the account and associated data and a web link resource where users can request account and data deletion, and declare both in the Data safety form.
 
 ### Foreground service permissions
 

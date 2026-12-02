@@ -68,10 +68,19 @@ run_adb() {
 run_layout() {
   cli_bin="$(resolve_android_cli)"
   if [ -n "${ADB_SERIAL:-}" ]; then
-    "$cli_bin" --no-metrics layout --device="$ADB_SERIAL" 2>/dev/null
+    "$cli_bin" --no-metrics layout --device="$ADB_SERIAL"
   else
-    "$cli_bin" --no-metrics layout 2>/dev/null
+    "$cli_bin" --no-metrics layout
   fi
+}
+
+fetch_layout() {
+  layout_json="$(run_layout)" || return 1
+  if [ -z "$layout_json" ]; then
+    echo "Error: 'android layout' returned empty output. Check that an emulator or device is connected." >&2
+    return 1
+  fi
+  printf '%s' "$layout_json"
 }
 
 if [ $# -lt 1 ]; then
@@ -85,8 +94,15 @@ case "$1" in
     exit 0
     ;;
   dump)
-    run_layout | python3 -c '
+    layout_json="$(fetch_layout)"
+    printf '%s' "$layout_json" | python3 -c '
 import json, sys
+
+try:
+    tree = json.load(sys.stdin)
+except json.JSONDecodeError as exc:
+    print(f"Error: invalid JSON from android layout: {exc}", file=sys.stderr)
+    sys.exit(1)
 
 def walk(node):
     if isinstance(node, list):
@@ -100,7 +116,7 @@ def walk(node):
         walk(node.get("content", []))
         walk(node.get("children", []))
 
-walk(json.load(sys.stdin))
+walk(tree)
 '
     ;;
   tap)
@@ -111,11 +127,24 @@ walk(json.load(sys.stdin))
     fi
     query="$2"
     index="${3:-0}"
-    coords="$(run_layout | python3 -c '
+    case "$index" in
+      ''|*[!0-9]*)
+        echo "Error: tap index must be a non-negative integer, got '$index'." >&2
+        exit 2
+        ;;
+    esac
+    layout_json="$(fetch_layout)"
+    coords="$(printf '%s' "$layout_json" | python3 -c '
 import json, sys
 
 query = sys.argv[1]
 index = int(sys.argv[2])
+try:
+    tree = json.load(sys.stdin)
+except json.JSONDecodeError as exc:
+    print(f"Error: invalid JSON from android layout: {exc}", file=sys.stderr)
+    sys.exit(1)
+
 found = []
 
 def walk(node):
@@ -129,7 +158,7 @@ def walk(node):
         walk(node.get("content", []))
         walk(node.get("children", []))
 
-walk(json.load(sys.stdin))
+walk(tree)
 if 0 <= index < len(found):
     print(str(found[index]).strip("[]").replace(",", " "))
 ' "$query" "$index")"
