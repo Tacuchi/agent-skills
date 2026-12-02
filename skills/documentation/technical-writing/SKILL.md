@@ -1,6 +1,6 @@
 ---
 name: technical-writing
-description: "Use whenever you write technical prose of any kind — commit messages, PR descriptions, docs, READMEs, notes, decision records, release notes — even short ones, and even when the user does not ask for good writing. Enforces short sentences (~15 words), lists over prose, one idea per line, what + why on a single line, no jargon, no filler, an audience-driven lexicon (plain functional terms for operators and management, technical terms for developers), and decision records as ADR/DEC. For the commit shape, the `git-conventions` skill helps if available; for the diff discipline, the `reviewing-code` skill if available."
+description: "Sets the style of technical prose — commit messages, PR descriptions, READMEs, docs, notes, release notes: short sentences, lists over prose, one idea per line, no filler, wording chosen by audience. Use whenever writing or editing such text, even a short one, and even when nobody asks for good writing. Not for interface copy such as labels, buttons and error messages, nor for the shape of a commit."
 ---
 
 # technical-writing — Clear technical writing
@@ -9,18 +9,19 @@ description: "Use whenever you write technical prose of any kind — commit mess
 
 Style and format rules for **all technical prose**: commit messages, PR descriptions, documentation, notes, decision records, release notes. Short sentences, lists over prose.
 
-This skill covers **how the text is written**. The commit's shape (one line, what-not-how, propose-first) belongs to the `git-conventions` skill, and diff discipline (atomic, one concern) to the `reviewing-code` skill, when they are available.
+This skill covers **how the text is written**. The commit's shape (one line, what-not-how, propose-first) belongs to the `git-conventions` skill, and diff discipline (atomic, one concern) to the `reviewing-code` skill, when they are available. Interface copy (labels, buttons, error messages) follows the product's own voice, not these rules.
 
 ## Knowledge
 
-### The 6 rules
+### The 7 rules
 
 1. **Short sentences**: ~15 words max. Past 20, split in two.
 2. **Lists over prose**: 3+ parallel ideas go in bullets. Prose only to narrate.
 3. **One idea per line**: if a bullet uses "and" or ";" to sneak in a second idea, split it.
-4. **"What + why" on one line**: format `<what>: <short why>`. No separate paragraph for the why.
+4. **"What + why" on one line**: format `<what>: <short why>`. No separate paragraph for the why. Decision records are the exception: they keep two labeled lines.
 5. **No jargon or odd abbreviations**: common words. Technical terms (MCP, C4) OK; invented abbreviations (e.g. "TLDR of the CTX") no.
 6. **No filler**: delete `"it is important to note that…"`, `"it is worth highlighting…"`, `"as mentioned…"`, `"in conclusion…"`. The idea goes first.
+7. **Active voice, present tense**; address the reader as "you" in instructions.
 
 ### Words to avoid / prefer
 
@@ -37,7 +38,7 @@ This skill covers **how the text is written**. The commit's shape (one line, wha
 
 ### Audience lexicon
 
-In functional or management prose, prefer the plain functional term. Technical terms only in technical context (code, troubleshooting, engineering comments).
+For readers outside engineering (operators, management), prefer the plain functional term. Technical terms only in technical context (code, troubleshooting, engineering comments).
 
 | In functional prose use | Instead of |
 |---|---|
@@ -74,23 +75,22 @@ After the merge to staging the pipeline runs and the deploy of the endpoint is r
 After (functional lexicon):
 
 ```
-Once the changes are combined into the staging version, the automated release steps run and the service is ready to put live.
+After the changes reach staging, the release runs and the service is ready to go live.
 ```
 
-### Decision records (ADR / DEC)
+### Decision records
 
-Only the **non-obvious** gets recorded. Trivial decisions are not written.
+Use the decision-record format the repository already has. For architecture documentation, the `project-docs` skill, if available, owns the format.
 
-Short format, 3-6 lines:
+If the repository has none, write a short record: only the **non-obvious** gets recorded; trivial decisions are not written.
 
 ```md
-## DEC-007: Validate permissions only in the frontend
+## Validate permissions only in the frontend
 **Decision**: role validation lives only in the FE.
 **Why**: the backend does not need the logic; it avoids duplicating the rule.
 ```
 
-- `ADR-NNN` for architecture decisions, `DEC-NNN` for implementation decisions.
-- Correlative numbering; the title is the decision in one line.
+- The title is the decision in one line.
 - Body = `**Decision**:` + `**Why**:`. No "alternatives considered" unless it adds value.
 
 Dense decision, before:
@@ -99,7 +99,7 @@ Dense decision, before:
 It was decided, after analyzing the alternatives, to implement role validation only in the frontend, given that the backend does not require the logic and it avoids duplicating the rule.
 ```
 
-After: the DEC-007 block above.
+After: the short record above.
 
 ### When long prose IS allowed
 
@@ -118,7 +118,7 @@ Even there: simple chained sentences, never long ones.
 
 - **commit messages**: one line, what changes (not how); no jargon, no filler. The exact shape and the propose-first policy belong to the `git-conventions` skill, if available.
 - **PR descriptions**: brief summary + change bullets; no corporate filler.
-- **decision records**: `ADR-NNN` / `DEC-NNN`, `**Decision**:` + `**Why**:`, 3-6 lines.
+- **decision records**: the repository's own format; without one, the short record above.
 - **docs / manuals / reports**: operator/management audience; functional wording, bullets over prose, no filler.
 
 ### Note on where docs live
