@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 25,
+  "revision": 26,
   "entries": [
     {
       "id": "ui-authoring",
@@ -348,6 +348,21 @@
       "license": "skills/mobile/releasing-android-apps/LICENSE",
       "changelog": "skills/mobile/releasing-android-apps/CHANGELOG.md",
       "release_notes": "skills/mobile/releasing-android-apps/RELEASE_NOTES.md"
+    },
+    {
+      "id": "notion-project-board",
+      "name": "Notion project board",
+      "domain": "management",
+      "type": "own",
+      "source_url": "https://github.com/Tacuchi/agent-skills",
+      "path": "skills/management/notion-project-board/SKILL.md",
+      "ref": "skill/notion-project-board/v1.0.0",
+      "lifecycle_owner": "Tacuchi",
+      "status": "active",
+      "data_permissions": { "status": "unverified", "summary": "not verified" },
+      "license": "skills/management/notion-project-board/LICENSE",
+      "changelog": "skills/management/notion-project-board/CHANGELOG.md",
+      "release_notes": "skills/management/notion-project-board/RELEASE_NOTES.md"
     }
   ]
 }
