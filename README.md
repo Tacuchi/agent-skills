@@ -72,7 +72,7 @@ The catalog validation workflow runs on Linux with Node.js 22.
 ### Catalog
 
 <!-- catalog:start -->
-Index revision: **28** (schema 1).
+Index revision: **29** (schema 1).
 
 ### Active offers
 
@@ -99,7 +99,7 @@ Index revision: **28** (schema 1).
 | GitHub workflows | engineering | own | https://github.com/Tacuchi/agent-skills | skills/engineering/github-workflows/SKILL.md | skill/github-workflows/v2.0.0 | Tacuchi | not verified |
 | Exploring designs with agents | design | own | https://github.com/Tacuchi/agent-skills | skills/design/exploring-designs-with-agents/SKILL.md | skill/exploring-designs-with-agents/v2.0.0 | Tacuchi | not verified |
 | Releasing Android apps | mobile | own | https://github.com/Tacuchi/agent-skills | skills/mobile/releasing-android-apps/SKILL.md | skill/releasing-android-apps/v2.0.0 | Tacuchi | not verified |
-| Notion project board | management | own | https://github.com/Tacuchi/agent-skills | skills/management/notion-project-board/SKILL.md | skill/notion-project-board/v2.0.0 | Tacuchi | not verified |
+| Notion project board | management | own | https://github.com/Tacuchi/agent-skills | skills/management/notion-project-board/SKILL.md | skill/notion-project-board/v2.0.1 | Tacuchi | not verified |
 | Exploring ideas | engineering | own | https://github.com/Tacuchi/agent-skills | skills/engineering/exploring-ideas/SKILL.md | skill/exploring-ideas/v1.0.0 | Tacuchi | not verified |
 
 ### Retired offers
