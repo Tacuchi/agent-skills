@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Computes what a Notion project board needs, from files. It never talks to Notion:
 // the agent reads and writes through its Notion tools and hands the data to this script.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 const USAGE = `usage: board.mjs (check|diff|report) --config <file> ...
   check   --config <file> --tasks-schema <file> --projects-schema <file>
-  diff    --config <file> --hub <folder> --tasks <file> --projects <file> [--name <hub name>]
+  diff    --config <file> --hub <folder> --tasks <file> --projects <file> [--name <hub name>] [--source <folder>]... [--today <YYYY-MM-DD>]
   report  --config <file> --tasks <file> --projects <file> [--project <name>] [--days <n>] [--today <YYYY-MM-DD>]`;
 
 const ROLES = ['backlog', 'todo', 'in_progress', 'blocked', 'done'];
@@ -32,7 +33,8 @@ function parseArgs(argv) {
   for (let i = 0; i < rest.length; i += 2) {
     const flag = rest[i];
     if (!flag.startsWith('--') || rest[i + 1] === undefined) fail(`expected "--flag value" pairs, got "${flag}"\n${USAGE}`);
-    flags[flag.slice(2)] = rest[i + 1];
+    if (flag === '--source') flags.source = [...(flags.source ?? []), rest[i + 1]];
+    else flags[flag.slice(2)] = rest[i + 1];
   }
   return { command, flags };
 }
@@ -102,9 +104,22 @@ function findProject(config, projects, wanted) {
   );
 }
 
+const rolesOf = (config) => (config.tasks.statuses.discarded ? [...ROLES, 'discarded'] : ROLES);
+const closedRole = (role) => role === 'done' || role === 'discarded';
+const checked = (value) => value === true || norm(value) === '__yes__';
+
 function roleOf(config, statusName) {
-  return ROLES.find((role) => norm(config.tasks.statuses[role]) === norm(statusName)) ?? null;
+  return rolesOf(config).find((role) => norm(config.tasks.statuses[role]) === norm(statusName)) ?? null;
 }
+
+function git(folder, args) {
+  const result = spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8' });
+  return result.status === 0 ? result.stdout.trim() : '';
+}
+
+// The commit that wrote the plan's own done line; empty when the hub is not in git.
+const closingCommit = (hubDir, planFile) => git(hubDir, ['log', '-1', '--format=%h', '-G', '^> Estado: done', '--', planFile]);
+const lastCommitDay = (folder) => git(folder, ['log', '-1', '--format=%cs', '--', '.']);
 
 // A hub is a folder that keeps numbered specs in docs/specs and numbered plans in docs/plans.
 function numbered(dir, kind) {
@@ -145,6 +160,7 @@ function hubUnits(hub) {
   const plans = hub.plans.filter((plan) => plan.state !== 'abandoned');
   const specOf = (plan) => (plan.spec ? Number(plan.spec) : null);
   const closedOf = (list) => list.map((plan) => plan.closed).filter(Boolean).sort().pop() ?? null;
+  const closingOf = (list) => [...list].sort((a, b) => String(a.closed ?? '').localeCompare(String(b.closed ?? '')) || Number(a.number) - Number(b.number)).pop();
   const units = [];
   for (const spec of hub.specs) {
     const own = plans.filter((plan) => specOf(plan) === Number(spec.number));
@@ -156,30 +172,38 @@ function hubUnits(hub) {
     } else if (own.some((plan) => plan.state !== 'done')) {
       units.push({ ...base, role: 'in_progress' });
     } else {
-      units.push({ ...base, role: 'done', closed: closedOf(own) });
+      units.push({ ...base, role: 'done', closed: closedOf(own), closing: closingOf(own) });
     }
   }
   for (const plan of plans.filter((item) => specOf(item) === null)) {
     const done = plan.state === 'done';
-    units.push({ spec: '', plans: [plan.number], slug: plan.slug, source: plan.file, role: done ? 'done' : 'in_progress', closed: done ? plan.closed : null });
+    units.push({ spec: '', plans: [plan.number], slug: plan.slug, source: plan.file, role: done ? 'done' : 'in_progress', closed: done ? plan.closed : null, closing: done ? plan : null });
   }
   return units;
 }
 
 function diff(flags) {
   const config = readConfig(need(flags, 'config'));
-  const hub = readHub(need(flags, 'hub'), flags.name);
+  const hubDir = need(flags, 'hub');
+  const hub = readHub(hubDir, flags.name);
   const hubName = hub.name;
   const tasks = readRows(need(flags, 'tasks'), 'tasks');
   const projects = readRows(need(flags, 'projects'), 'projects');
+  const today = isoDay(flags.today ?? localToday(), '--today');
   const P = config.tasks.properties;
   const S = config.tasks.statuses;
+  const PP = config.projects.properties;
   const project = findProject(config, projects, hubName);
   const cards = project ? tasks.filter((row) => relationIds(row[P.project]).includes(pageId(project.url))) : [];
   const changes = [];
   const notices = [];
+  const untracked = [];
+  const lastActivity = PP.last_activity ? [hubDir, ...(flags.source ?? [])].map(lastCommitDay).filter(Boolean).sort().pop() ?? null : null;
+  const activityKeys = { [`date:${PP.last_activity}:start`]: lastActivity, [`date:${PP.last_activity}:is_datetime`]: 0 };
   if (!project) {
-    changes.push({ kind: 'create_project', properties: { [config.projects.properties.name]: hubName, [config.projects.properties.hub]: hubName } });
+    const properties = { [PP.name]: hubName, [PP.hub]: hubName };
+    if (lastActivity) Object.assign(properties, activityKeys);
+    changes.push({ kind: 'create_project', properties });
   }
   const units = hubUnits(hub);
   for (const unit of units) {
@@ -191,17 +215,16 @@ function diff(flags) {
     const [row, ...extra] = matches;
     const notice = (kind, target) => notices.push({ kind, url: target.url, name: target[P.name], board: target[P.status], hub: unit.role ? S[unit.role] : null });
     if (unit.role === null) {
-      if (row && roleOf(config, row[P.status]) !== 'done') notice('abandoned', row);
+      if (!row || closedRole(roleOf(config, row[P.status]))) continue;
+      if (!S.discarded) notice('abandoned', row);
+      else {
+        const properties = { [P.status]: S.discarded, [`date:${P.closed}:start`]: today, [`date:${P.closed}:is_datetime`]: 0 };
+        changes.push({ kind: 'update_card', url: row.url, name: row[P.name], from: row[P.status], to: S.discarded, properties });
+      }
       continue;
     }
     if (!row) {
-      if (unit.role === 'done') continue;
-      const properties = { [P.status]: S[unit.role], [P.spec]: unit.spec, [P.plan]: unit.plans.join(', '), [P.project]: project ? [project.url] : null };
-      if (P.type && config.tasks.new_card?.type) properties[P.type] = config.tasks.new_card.type;
-      if (P.owner && config.tasks.new_card?.owner) properties[P.owner] = config.tasks.new_card.owner;
-      const change = { kind: 'create_card', spec: unit.spec, plans: unit.plans, slug: unit.slug, source: unit.source, properties };
-      if (!project) change.needs_project = true;
-      changes.push(change);
+      if (unit.role !== 'done') untracked.push({ spec: unit.spec, plans: unit.plans, slug: unit.slug, source: unit.source, status: S[unit.role] });
       continue;
     }
     for (const duplicate of extra) notice('duplicate', duplicate);
@@ -209,6 +232,7 @@ function diff(flags) {
     const properties = {};
     let moved = false;
     if (boardRole === null) notice('unknown_status', row);
+    else if (boardRole === 'discarded') notice('discarded', row);
     else if (boardRole === 'blocked') notice('blocked', row);
     else if (RANK[unit.role] > RANK[boardRole]) {
       properties[P.status] = S[unit.role];
@@ -223,10 +247,17 @@ function diff(flags) {
       properties[`date:${P.closed}:start`] = unit.closed;
       properties[`date:${P.closed}:is_datetime`] = 0;
     }
+    if (reachesDone && P.evidence && unit.closing && !String(row[P.evidence] ?? '').trim()) {
+      const commit = closingCommit(hubDir, unit.closing.file);
+      properties[P.evidence] = commit ? `plan ${unit.closing.number} · commit ${commit}` : `plan ${unit.closing.number}`;
+    }
     if (Object.keys(properties).length === 0) continue;
     const change = { kind: 'update_card', url: row.url, name: row[P.name] };
     if (moved) Object.assign(change, { from: row[P.status], to: S[unit.role] });
     changes.push({ ...change, properties });
+  }
+  if (project && lastActivity && lastActivity > String(project[`date:${PP.last_activity}:start`] ?? '').slice(0, 10)) {
+    changes.push({ kind: 'update_project', url: project.url, name: project[PP.name], properties: activityKeys });
   }
   const pending = units
     .filter((unit) => unit.role && unit.role !== 'done')
@@ -234,10 +265,11 @@ function diff(flags) {
     .map((unit) => ({ spec: unit.spec, plans: unit.plans, slug: unit.slug, status: S[unit.role] }));
   return {
     hub: hubName,
-    project: project ? { url: project.url, name: project[config.projects.properties.name] } : null,
-    next_step: project ? String(project[config.projects.properties.next_step] ?? '') : '',
+    project: project ? { url: project.url, name: project[PP.name] } : null,
+    next_step: project ? String(project[PP.next_step] ?? '') : '',
     changes,
     notices,
+    untracked,
     pending,
   };
 }
@@ -269,21 +301,27 @@ function report(flags) {
     if (!found) fail(`no project named "${flags.project}"; known projects: ${projects.map(nameOf).join(', ')}`);
     selected = [found];
   }
-  const emptyCounts = () => Object.fromEntries(ROLES.map((role) => [S[role], 0]));
+  const emptyCounts = () => Object.fromEntries(rolesOf(config).map((role) => [S[role], 0]));
   const totals = { counts: emptyCounts(), open: 0, blocked: 0, waiting_on_person: 0, closed_in_period: 0 };
   const summarize = (name, url, nextStep, rows) => {
     const entry = { name, url, next_step: nextStep, counts: emptyCounts(), open: 0, blocked: [], waiting_on_person: [], closed_in_period: [] };
+    const progress = { closed: 0, total: 0 };
     for (const row of rows) {
       const role = roleOf(config, row[P.status]);
       const key = role ? S[role] : String(row[P.status] ?? '');
       entry.counts[key] = (entry.counts[key] ?? 0) + 1;
       totals.counts[key] = (totals.counts[key] ?? 0) + 1;
-      if (role !== 'done') entry.open += 1;
+      if (!closedRole(role)) entry.open += 1;
+      if (P.closes_project && checked(row[P.closes_project])) {
+        progress.total += 1;
+        if (closedRole(role)) progress.closed += 1;
+      }
       if (role === 'blocked') entry.blocked.push(row[P.name]);
-      if (role !== 'done' && config.tasks.person && P.owner && row[P.owner] === config.tasks.person) entry.waiting_on_person.push(row[P.name]);
+      if (!closedRole(role) && config.tasks.person && P.owner && row[P.owner] === config.tasks.person) entry.waiting_on_person.push(row[P.name]);
       const closed = String(row[`date:${P.closed}:start`] ?? '').slice(0, 10);
       if (role === 'done' && closed && closed >= from && closed <= to) entry.closed_in_period.push({ name: row[P.name], closed });
     }
+    if (P.closes_project) entry.progress = progress.total ? progress : null;
     totals.open += entry.open;
     for (const key of ['blocked', 'waiting_on_person', 'closed_in_period']) totals[key] += entry[key].length;
     return entry;
@@ -332,8 +370,9 @@ function check(flags) {
     projects: readSchema(need(flags, 'projects-schema'), 'projects-schema'),
   };
   const expected = {
-    tasks: { name: ['title'], status: ['status', 'select'], project: ['relation'], spec: ['text'], plan: ['text'], closed: ['date'], type: ['select'], owner: ['select'] },
-    projects: { name: ['title'], hub: ['text'], next_step: ['text'] },
+    // type, owner, evidence, closes_project and last_activity are optional: checked only when configured.
+    tasks: { name: ['title'], status: ['status', 'select'], project: ['relation'], spec: ['text'], plan: ['text'], closed: ['date'], type: ['select'], owner: ['select'], evidence: ['text'], closes_project: ['checkbox'] },
+    projects: { name: ['title'], hub: ['text'], next_step: ['text'], last_activity: ['date'] },
   };
   const missing = [];
   for (const [base, roles] of Object.entries(expected)) {
@@ -354,9 +393,8 @@ function check(flags) {
       if (!names.includes(norm(name))) missing.push({ base: 'tasks', role, property, problem: `option not found: ${name}` });
     }
   };
-  options('status', ROLES.map((role) => config.tasks.statuses[role]));
-  options('type', [config.tasks.new_card?.type]);
-  options('owner', [config.tasks.new_card?.owner, config.tasks.person]);
+  options('status', rolesOf(config).map((role) => config.tasks.statuses[role]));
+  options('owner', [config.tasks.person]);
   return { ok: missing.length === 0, missing };
 }
 

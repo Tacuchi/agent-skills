@@ -111,12 +111,14 @@ const project = (config, name, url, hubValue = name, nextStep = '') => ({
   url,
 });
 
-function diff(t, { config = EN, hubState, tasks = [], projects = [project(config, 'alpha', PROJECT_A)], extra = [] }) {
+function diff(t, { config = EN, hubState, tasks = [], projects = [project(config, 'alpha', PROJECT_A)], extra = [], prepare }) {
   const dir = workdir(t);
+  const hubDir = writeHub(dir, hubState);
+  prepare?.(hubDir, dir);
   const result = run([
     'diff',
     '--config', put(dir, 'config.json', config),
-    '--hub', writeHub(dir, hubState),
+    '--hub', hubDir,
     ...extra,
     '--tasks', put(dir, 'tasks.json', { results: tasks, has_more: false }),
     '--projects', put(dir, 'projects.json', { results: projects, has_more: false }),
@@ -127,7 +129,7 @@ function diff(t, { config = EN, hubState, tasks = [], projects = [project(config
 
 const kinds = (out, kind) => out.changes.filter((change) => change.kind === kind);
 
-test('diff proposes a card for pending work that has none, in the state the hub gives it', async (t) => {
+test('diff lists pending work that has no card as untracked, in the state the hub gives it, and creates no card', async (t) => {
   const cases = [
     ['a draft spec', [spec('001', 'draft')], [], 'Backlog', ''],
     ['a spec ready for a plan', [spec('001', 'ready-for-plan')], [], 'To do', ''],
@@ -136,18 +138,10 @@ test('diff proposes a card for pending work that has none, in the state the hub 
   for (const [label, specs, plans, status, planNumbers] of cases) {
     await t.test(label, (caseT) => {
       const out = diff(caseT, { hubState: hub('alpha', specs, plans) });
-      const created = kinds(out, 'create_card');
-      assert.equal(created.length, 1);
-      assert.deepEqual(created[0].properties, {
-        Status: status,
-        Spec: '001',
-        Plan: planNumbers,
-        Project: [PROJECT_A],
-        Type: 'Feature',
-        Owner: 'Agent',
-      });
-      assert.equal(created[0].slug, 'spec-001');
-      assert.equal(created[0].source, 'docs/specs/001-spec-spec-001.md');
+      assert.deepEqual(out.changes, []);
+      assert.deepEqual(out.untracked, [
+        { spec: '001', plans: planNumbers ? [planNumbers] : [], slug: 'spec-001', source: 'docs/specs/001-spec-spec-001.md', status },
+      ]);
     });
   }
 });
@@ -162,16 +156,15 @@ test('diff does not fill the board with work that is already finished', (t) => {
   }
   specs.push(spec('011', 'draft'));
   const out = diff(t, { hubState: hub('alpha', specs, plans) });
-  assert.deepEqual(kinds(out, 'create_card').map((change) => change.spec), ['011']);
-  assert.deepEqual(kinds(out, 'update_card'), []);
+  assert.deepEqual(out.untracked.map((item) => item.spec), ['011']);
+  assert.deepEqual(out.changes, []);
 });
 
 test('diff tells apart the same spec number in two projects', (t) => {
   const tasks = [task(EN, { name: 'Other project card', project: PROJECT_B, spec: '003', url: card(7) })];
   const projects = [project(EN, 'alpha', PROJECT_A), project(EN, 'beta', PROJECT_B)];
   const out = diff(t, { hubState: hub('alpha', [spec('003', 'draft')]), tasks, projects });
-  assert.equal(kinds(out, 'create_card').length, 1);
-  assert.deepEqual(kinds(out, 'create_card')[0].properties.Project, [PROJECT_A]);
+  assert.deepEqual(out.untracked.map((item) => item.spec), ['003']);
   assert.ok(!JSON.stringify(out).includes(card(7)), 'the card of the other project is not mentioned');
 });
 
@@ -204,7 +197,7 @@ test('diff moves a card to done without a date when the plan has no close line',
 
 test('diff reads a spec without a status line as a draft', (t) => {
   const out = diff(t, { hubState: hub('alpha', [spec('001', null)]) });
-  assert.equal(kinds(out, 'create_card')[0].properties.Status, 'Backlog');
+  assert.equal(out.untracked[0].status, 'Backlog');
 });
 
 test('diff reads the status only from the front matter at the top of a spec', (t) => {
@@ -215,7 +208,7 @@ test('diff reads the status only from the front matter at the top of a spec', (t
   const projects = put(dir, 'projects.json', { results: [project(EN, 'alpha', PROJECT_A)] });
   const result = run(['diff', '--config', put(dir, 'config.json', EN), '--hub', hubDir, '--tasks', empty, '--projects', projects]);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(kinds(result.json, 'create_card')[0].properties.Status, 'Backlog');
+  assert.equal(result.json.untracked[0].status, 'Backlog');
 });
 
 test('diff matches a card to its project when a page URL carries a query string', (t) => {
@@ -267,14 +260,11 @@ test('diff only writes state, numbers and close date, and ignores cards without 
   assert.equal(kinds(out, 'update_card').length, 1);
 });
 
-test('diff proposes the project row when the hub has none', (t) => {
+test('diff proposes the project row when the hub has none, and still creates no card', (t) => {
   const out = diff(t, { hubState: hub('gamma', [spec('001', 'draft')]), projects: [project(EN, 'alpha', PROJECT_A)] });
   assert.equal(out.project, null);
-  assert.deepEqual(out.changes[0], { kind: 'create_project', properties: { Name: 'gamma', Hub: 'gamma' } });
-  const created = kinds(out, 'create_card');
-  assert.equal(created.length, 1);
-  assert.equal(created[0].needs_project, true);
-  assert.equal(created[0].properties.Project, null);
+  assert.deepEqual(out.changes, [{ kind: 'create_project', properties: { Name: 'gamma', Hub: 'gamma' } }]);
+  assert.deepEqual(out.untracked.map((item) => item.spec), ['001']);
 });
 
 test('diff finds the project by the last segment of its hub path', (t) => {
@@ -290,13 +280,10 @@ test('diff reports an abandoned spec with an open card and creates nothing for a
   assert.deepEqual(out.notices, [{ kind: 'abandoned', url: card(8), name: 'Dropped', board: 'To do', hub: null }]);
 });
 
-test('diff gives an open plan without a spec its own card, and none to a finished one', (t) => {
+test('diff lists an open plan without a spec as untracked, and leaves out a finished one', (t) => {
   const out = diff(t, { hubState: hub('alpha', [], [plan('005', 'in-progress', null), plan('006', 'done', null)]) });
-  const created = kinds(out, 'create_card');
-  assert.equal(created.length, 1);
-  assert.equal(created[0].properties.Spec, '');
-  assert.equal(created[0].properties.Plan, '005');
-  assert.equal(created[0].properties.Status, 'In progress');
+  assert.deepEqual(out.changes, []);
+  assert.deepEqual(out.untracked, [{ spec: '', plans: ['005'], slug: 'plan-005', source: 'docs/plans/005-plan-plan-005.md', status: 'In progress' }]);
 });
 
 test('diff works with a board whose columns and states are in another language', (t) => {
@@ -308,14 +295,7 @@ test('diff works with a board whose columns and states are in another language',
     projects: [project(OTHER, 'alpha', PROJECT_A)],
   });
   assert.deepEqual(kinds(out, 'update_card')[0].properties, { Estado: 'En curso', Plan: '012' });
-  assert.deepEqual(kinds(out, 'create_card')[0].properties, {
-    Estado: 'Backlog',
-    Spec: '010',
-    Plan: '',
-    Proyecto: [PROJECT_A],
-    Tipo: 'Funcionalidad',
-    'Qui\u00e9n': 'Agente',
-  });
+  assert.deepEqual(out.untracked.map((item) => [item.spec, item.status]), [['010', 'Backlog']]);
 });
 
 test('diff lists pending work, most advanced first, and the current next step', (t) => {
@@ -326,6 +306,100 @@ test('diff lists pending work, most advanced first, and the current next step', 
   });
   assert.equal(out.next_step, 'Old step');
   assert.deepEqual(out.pending.map((item) => [item.spec, item.status]), [['003', 'In progress'], ['002', 'To do'], ['001', 'Backlog']]);
+});
+
+// The same board with every optional role configured.
+const FULL = structuredClone(EN);
+FULL.tasks.statuses.discarded = 'Dropped';
+Object.assign(FULL.tasks.properties, { evidence: 'Evidence', closes_project: 'Closes project' });
+FULL.projects.properties.last_activity = 'Last activity';
+
+// Commits everything in a folder with a fixed date; returns the short hash.
+function commitAll(folder, day, message = 'change') {
+  const env = { ...process.env, GIT_AUTHOR_DATE: `${day}T12:00:00Z`, GIT_COMMITTER_DATE: `${day}T12:00:00Z` };
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8', env });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  if (!existsSync(join(folder, '.git'))) git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', message);
+  return git('log', '-1', '--format=%h');
+}
+
+test('diff moves the card of an abandoned spec to the discarded state, dated today', (t) => {
+  const tasks = [task(FULL, { name: 'Dropped work', project: PROJECT_A, spec: '001', status: 'To do', url: card(8) })];
+  const out = diff(t, { config: FULL, hubState: hub('alpha', [spec('001', 'abandoned')]), tasks, extra: ['--today', '2026-12-06'] });
+  assert.deepEqual(out.changes, [
+    {
+      kind: 'update_card',
+      url: card(8),
+      name: 'Dropped work',
+      from: 'To do',
+      to: 'Dropped',
+      properties: { Status: 'Dropped', 'date:Closed:start': '2026-12-06', 'date:Closed:is_datetime': 0 },
+    },
+  ]);
+  assert.deepEqual(out.notices, []);
+});
+
+test('diff never moves a discarded card and says so when the hub still has the work', (t) => {
+  const tasks = [task(FULL, { name: 'Set aside', project: PROJECT_A, spec: '001', status: 'Dropped', url: card(9) })];
+  const out = diff(t, { config: FULL, hubState: hub('alpha', [spec('001', 'ready-for-plan')], [plan('002', 'done', '001')]), tasks });
+  assert.deepEqual(kinds(out, 'update_card').filter((change) => change.properties.Status), []);
+  assert.deepEqual(out.notices, [{ kind: 'discarded', url: card(9), name: 'Set aside', board: 'Dropped', hub: 'Done' }]);
+});
+
+test('diff proposes the plan and its closing commit as evidence, only when the evidence is empty', async (t) => {
+  const hubState = hub('alpha', [spec('001', 'ready-for-plan')], [plan('004', 'done', '001', '2026-12-01')]);
+  let closing = '';
+  const prepare = (hubDir) => {
+    closing = commitAll(hubDir, '2026-12-01', 'close plan 004');
+    writeFileSync(join(hubDir, 'docs', 'plans', '004-plan-plan-004.md'), `${readFileSync(join(hubDir, 'docs', 'plans', '004-plan-plan-004.md'), 'utf8')}\nA later note.\n`);
+    commitAll(hubDir, '2026-12-02', 'touch plan 004');
+  };
+  await t.test('empty evidence', (caseT) => {
+    const tasks = [task(FULL, { project: PROJECT_A, spec: '001', plan: '004', status: 'In progress', url: card(2) })];
+    const out = diff(caseT, { config: FULL, hubState, tasks, prepare });
+    assert.equal(kinds(out, 'update_card')[0].properties.Evidence, `plan 004 \u00b7 commit ${closing}`);
+  });
+  await t.test('evidence already written', (caseT) => {
+    const tasks = [task(FULL, { project: PROJECT_A, spec: '001', plan: '004', status: 'In progress', url: card(2) })];
+    tasks[0].Evidence = 'release v1.0.0';
+    const out = diff(caseT, { config: FULL, hubState, tasks, prepare });
+    assert.deepEqual(kinds(out, 'update_card')[0].properties, { Status: 'Done', 'date:Closed:start': '2026-12-01', 'date:Closed:is_datetime': 0 });
+  });
+  await t.test('hub outside git', (caseT) => {
+    const tasks = [task(FULL, { project: PROJECT_A, spec: '001', plan: '004', status: 'In progress', url: card(2) })];
+    const out = diff(caseT, { config: FULL, hubState, tasks });
+    assert.equal(kinds(out, 'update_card')[0].properties.Evidence, 'plan 004');
+  });
+});
+
+test('diff proposes the last activity of the hub and its sources only when it is newer', async (t) => {
+  const hubState = hub('alpha', [spec('001', 'draft')]);
+  const tasks = [task(FULL, { project: PROJECT_A, spec: '001', status: 'Backlog' })];
+  const withActivity = (day) => [{ ...project(FULL, 'alpha', PROJECT_A), 'date:Last activity:start': day }];
+  await t.test('newer than the board', (caseT) => {
+    const out = diff(caseT, { config: FULL, hubState, tasks, projects: withActivity('2026-11-20'), prepare: (hubDir) => commitAll(hubDir, '2026-12-01') });
+    assert.deepEqual(out.changes, [
+      { kind: 'update_project', url: PROJECT_A, name: 'alpha', properties: { 'date:Last activity:start': '2026-12-01', 'date:Last activity:is_datetime': 0 } },
+    ]);
+  });
+  await t.test('a source with a newer commit wins', (caseT) => {
+    const dir = workdir(caseT);
+    const source = join(dir, 'source');
+    mkdirSync(source);
+    writeFileSync(join(source, 'README.md'), 'source\n');
+    commitAll(source, '2026-12-04');
+    const out = diff(caseT, { config: FULL, hubState, tasks, projects: withActivity('2026-11-20'), prepare: (hubDir) => commitAll(hubDir, '2026-12-01'), extra: ['--source', source] });
+    assert.equal(out.changes[0].properties['date:Last activity:start'], '2026-12-04');
+  });
+  await t.test('not newer than the board', (caseT) => {
+    const out = diff(caseT, { config: FULL, hubState, tasks, projects: withActivity('2026-12-01'), prepare: (hubDir) => commitAll(hubDir, '2026-12-01') });
+    assert.deepEqual(out.changes, []);
+  });
 });
 
 function report(t, extra = [], config = EN) {
@@ -364,6 +438,39 @@ test('report counts every project over the last 7 days by default', (t) => {
   assert.deepEqual(alpha.closed_in_period, [{ name: 'Shipped this week', closed: '2026-12-03' }]);
   assert.equal(alpha.next_step, 'Review the result');
   assert.deepEqual(out.totals, { counts: { Backlog: 1, 'To do': 1, 'In progress': 1, Blocked: 1, Done: 2 }, open: 4, blocked: 1, waiting_on_person: 1, closed_in_period: 1 });
+});
+
+test('report counts discarded cards apart, never as open, and gives progress over the cards that close a project', (t) => {
+  const dir = workdir(t);
+  const marked = (fields) => ({ ...task(FULL, fields), 'Closes project': '__YES__' });
+  const tasks = [
+    marked({ name: 'Core done', project: PROJECT_A, status: 'Done', closed: '2026-12-01', url: card(1) }),
+    marked({ name: 'Core dropped', project: PROJECT_A, status: 'Dropped', closed: '2026-12-02', url: card(2) }),
+    marked({ name: 'Core open', project: PROJECT_A, status: 'To do', url: card(3) }),
+    task(FULL, { name: 'Side quest', project: PROJECT_A, status: 'Backlog', url: card(4) }),
+    task(FULL, { name: 'Beta work', project: PROJECT_B, status: 'In progress', url: card(5) }),
+  ];
+  const projects = [project(FULL, 'alpha', PROJECT_A), project(FULL, 'beta', PROJECT_B)];
+  const result = run([
+    'report',
+    '--config', put(dir, 'config.json', FULL),
+    '--tasks', put(dir, 'tasks.json', { results: tasks }),
+    '--projects', put(dir, 'projects.json', { results: projects }),
+    '--today', '2026-12-05',
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  const [alpha, beta] = result.json.projects;
+  assert.deepEqual(alpha.counts, { Backlog: 1, 'To do': 1, 'In progress': 0, Blocked: 0, Done: 1, Dropped: 1 });
+  assert.equal(alpha.open, 2);
+  assert.deepEqual(alpha.progress, { closed: 2, total: 3 });
+  assert.equal(beta.progress, null);
+  assert.equal(result.json.totals.open, 3);
+});
+
+test('report without the optional roles keeps its previous shape', (t) => {
+  const result = report(t);
+  assert.ok(!('progress' in result.json.projects[0]));
+  assert.ok(!('Dropped' in result.json.totals.counts));
 });
 
 test('report narrows to one project and widens the period on request', (t) => {
@@ -406,11 +513,11 @@ function schemas(statuses = ['Backlog', 'To do', 'In progress', 'Blocked', 'Done
   return { tasks: fetched('Tasks', tasks), projects: fetched('Projects', projects) };
 }
 
-function check(t, { tasks, projects }) {
+function check(t, { tasks, projects }, config = EN) {
   const dir = workdir(t);
   return run([
     'check',
-    '--config', put(dir, 'config.json', EN),
+    '--config', put(dir, 'config.json', config),
     '--tasks-schema', put(dir, 'tasks-schema.json', tasks),
     '--projects-schema', put(dir, 'projects-schema.json', projects),
   ]);
@@ -440,6 +547,27 @@ test('check rejects a column of the wrong type', (t) => {
   const result = check(t, boards);
   assert.equal(result.status, 1);
   assert.deepEqual(result.json.missing, [{ base: 'tasks', role: 'closed', property: 'Closed', problem: 'expected type date, found text' }]);
+});
+
+test('check validates the optional roles only when the configuration names them', (t) => {
+  const schemaOf = (fetchedBase) => JSON.parse(fetchedBase.text.split('\n')[2]).schema;
+  const boards = schemas(['Backlog', 'To do', 'In progress', 'Blocked', 'Done', 'Dropped']);
+  const good = {
+    tasks: fetched('Tasks', { ...schemaOf(boards.tasks), Evidence: { type: 'text' }, 'Closes project': { type: 'checkbox' } }),
+    projects: fetched('Projects', { ...schemaOf(boards.projects), 'Last activity': { type: 'date' } }),
+  };
+  assert.deepEqual(check(t, good, FULL).json, { ok: true, missing: [] });
+  const bad = {
+    tasks: fetched('Tasks', { ...schemaOf(schemas().tasks), Evidence: { type: 'text' }, 'Closes project': { type: 'text' } }),
+    projects: schemas().projects,
+  };
+  const result = check(t, bad, FULL);
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.json.missing, [
+    { base: 'tasks', role: 'closes_project', property: 'Closes project', problem: 'expected type checkbox, found text' },
+    { base: 'projects', role: 'last_activity', property: 'Last activity', problem: 'property not found' },
+    { base: 'tasks', role: 'status', property: 'Status', problem: 'option not found: Dropped' },
+  ]);
 });
 
 test('a config without a required key fails naming the key', (t) => {
@@ -557,4 +685,17 @@ test('SKILL.md binds every write to the diff output, one approval and honest fai
   assert.match(skill, /Never say the board is up to date/);
   assert.match(skill, /--hub "\$HUB"/);
   assert.ok(skill.split('\n').length <= 200, 'the body stays lean');
+});
+
+test('the skill tells the agent that a sync creates no card, how to pass sources and how to read without the query tool', () => {
+  const skill = skillText();
+  assert.match(skill, /never creates a card/);
+  assert.match(skill, /without a card/i);
+  assert.match(skill, /--source "FOLDER"/);
+  assert.match(skill, /Without the query tool/);
+  const steps = readFileSync(join(skillDir, 'references', 'notion-steps.md'), 'utf8');
+  assert.match(steps, /\*\*Without the query tool\.\*\*/);
+  assert.match(steps, /empty query, restricted to that data source/);
+  const contract = readFileSync(join(skillDir, 'references', 'board-contract.md'), 'utf8');
+  for (const role of ['discarded', 'evidence', 'closes_project', 'last_activity']) assert.ok(contract.includes(`\`${role}\``), role);
 });
