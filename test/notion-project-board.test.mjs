@@ -610,10 +610,10 @@ test('the skill ships its mandatory files', () => {
     'references/notion-steps.md',
     'scripts/board.mjs',
   ]);
-  assert.match(readFileSync(join(skillDir, 'CHANGELOG.md'), 'utf8'), /^## \[1\.0\.0\]/m);
+  assert.match(readFileSync(join(skillDir, 'CHANGELOG.md'), 'utf8'), /^## \[2\.0\.0\]/m);
   const notes = readFileSync(join(skillDir, 'RELEASE_NOTES.md'), 'utf8');
-  assert.match(notes, /^# notion-project-board 1\.0\.0$/m);
-  assert.match(notes, /skill\/notion-project-board\/v1\.0\.0/);
+  assert.match(notes, /^# notion-project-board 2\.0\.0$/m);
+  assert.match(notes, /skill\/notion-project-board\/v2\.0\.0/);
   assert.match(readFileSync(join(skillDir, 'LICENSE'), 'utf8'), /MIT License/);
 });
 
