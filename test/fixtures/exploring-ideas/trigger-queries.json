@@ -1,0 +1,22 @@
+{
+  "queries": [
+    { "id": "t01", "expect": "trigger", "text": "exploremos la siguiente idea: guardar en cache las lecturas del panel" },
+    { "id": "t02", "expect": "trigger", "text": "dime si conviene mover el despliegue a contenedores o seguir como estamos" },
+    { "id": "t03", "expect": "trigger", "text": "explore this idea: a weekly digest email for inactive users" },
+    { "id": "t04", "expect": "trigger", "text": "is it worth adding an offline mode to the mobile app? look into it before we decide anything" },
+    { "id": "t05", "expect": "trigger", "text": "investiguemos si vale la pena reemplazar el buscador propio por uno de terceros" },
+    { "id": "t06", "expect": "trigger", "text": "evaluemos si conviene unificar los dos repos del perfil en uno solo" },
+    { "id": "t07", "expect": "trigger", "text": "let us explore whether we should offer a public API; I am not sure yet what I want from it" },
+    { "id": "s01", "expect": "skip", "owner": "spec writing", "text": "write the spec for the weekly digest email we agreed on" },
+    { "id": "s02", "expect": "skip", "owner": "spec writing", "text": "escribe el requerimiento para el modo sin conexion de la app" },
+    { "id": "s03", "expect": "skip", "owner": "failure diagnosis", "text": "explora por que falla el inicio de sesion en produccion desde ayer" },
+    { "id": "s04", "expect": "skip", "owner": "failure diagnosis", "text": "the export job times out since Friday, investigate the cause" },
+    { "id": "s05", "expect": "skip", "owner": "decision check", "text": "we decided to move to containers; challenge that decision and tell me where it breaks" },
+    { "id": "s06", "expect": "skip", "owner": "decision check", "text": "ya decidimos usar el buscador de terceros, ponlo a prueba antes de empezar" },
+    { "id": "s07", "expect": "skip", "owner": "feature design and build", "text": "build the weekly digest email feature" },
+    { "id": "s08", "expect": "skip", "owner": "feature design and build", "text": "disena y construye la pantalla de ajustes del panel" },
+    { "id": "s09", "expect": "skip", "owner": "code search", "text": "explore the repo and tell me where the auth middleware lives" },
+    { "id": "s10", "expect": "skip", "owner": "diff review", "text": "review this diff before I merge it" },
+    { "id": "s11", "expect": "skip", "owner": "version upgrade", "text": "investiga cual es la ultima version estable de Node y actualiza el proyecto" }
+  ]
+}
