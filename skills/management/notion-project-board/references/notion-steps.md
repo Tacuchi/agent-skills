@@ -7,7 +7,7 @@ How to hand Notion data to `board.mjs` and how to write its output back. Tool na
 - **Schema of a base.** Fetch the data source and save its schema as a JSON file: an object keyed by property name, each with its `type` and its `options` or `groups`, copied from the `<data-source-state>` block of the result. `board.mjs check` also accepts the whole saved result and finds that block itself.
 - **Rows of a base.** Query the data source for rows and save the result object as a JSON file. `board.mjs` accepts an object with a `results` array, or the bare array.
 - **Ask for less.** Request only the properties the configuration names, and for a sync only the cards of one project that carry a spec or plan number. Fewer rows and columns mean less to copy and fewer copying mistakes.
-- **Pagination.** When a result says there are more rows, query the next page and append its rows to `results` before saving. A sync that reads half the board proposes cards that already exist.
+- **Pagination.** When a result says there are more rows, query the next page and append its rows to `results` before saving. A sync that reads half the board lists as without a card work that already has one.
 - **Without the query tool.** Some Notion plans do not allow querying the rows of a base. Read them another way and save the same file:
   - *One hub:* fetch the project row; its relation to the cards lists their page URLs. Fetch each card and keep the ones with a spec or plan number.
   - *Every project:* search the projects data source with an empty query, restricted to that data source, following every page of results. Fetch each project row, then its cards as above.

@@ -1,5 +1,9 @@
 # notion-project-board changelog
 
+## [2.0.1] — 2026-12-06
+
+- `references/notion-steps.md`: the pagination warning now describes what a partial read does in 2.0.0, listing work as without a card, instead of the 1.0.0 behavior of proposing duplicate cards.
+
 ## [2.0.0] — 2026-12-06
 
 - **Breaking:** a sync no longer creates cards. Pending specs and open plans without a card come back in a new `untracked` list, shown to the person as without a card. A `new_card` key in the configuration is ignored.
