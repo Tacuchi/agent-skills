@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 26,
+  "revision": 27,
   "entries": [
     {
       "id": "ui-authoring",
@@ -363,6 +363,21 @@
       "license": "skills/management/notion-project-board/LICENSE",
       "changelog": "skills/management/notion-project-board/CHANGELOG.md",
       "release_notes": "skills/management/notion-project-board/RELEASE_NOTES.md"
+    },
+    {
+      "id": "exploring-ideas",
+      "name": "Exploring ideas",
+      "domain": "engineering",
+      "type": "own",
+      "source_url": "https://github.com/Tacuchi/agent-skills",
+      "path": "skills/engineering/exploring-ideas/SKILL.md",
+      "ref": "skill/exploring-ideas/v1.0.0",
+      "lifecycle_owner": "Tacuchi",
+      "status": "active",
+      "data_permissions": { "status": "unverified", "summary": "not verified" },
+      "license": "skills/engineering/exploring-ideas/LICENSE",
+      "changelog": "skills/engineering/exploring-ideas/CHANGELOG.md",
+      "release_notes": "skills/engineering/exploring-ideas/RELEASE_NOTES.md"
     }
   ]
 }
