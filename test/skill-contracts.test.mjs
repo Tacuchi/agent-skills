@@ -391,12 +391,13 @@ test('github-workflows names its six commands, its fixed rules and every file it
   for (const read of ['gh run list', 'gh run view']) assert.ok(prefixes(manifest, 'low').includes(read), read);
 });
 
-test('every script of the two documentation and workflow skills runs when reached through a symbolic link, as an installed skill is', (t) => {
+test('every script of the documentation, workflow and project board skills runs when reached through a symbolic link, as an installed skill is', (t) => {
   const base = mkdtempSync(join(tmpdir(), 'linked-skills-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   for (const [domain, slug, scripts] of [
     ['documentation', 'project-docs', ['check.mjs', 'export-svg.mjs']],
     ['engineering', 'github-workflows', ['check.mjs', 'ops.mjs']],
+    ['management', 'notion-project-board', ['board.mjs']],
   ]) {
     const link = join(base, slug);
     symlinkSync(join(root, 'skills', domain, slug), link, 'dir');
