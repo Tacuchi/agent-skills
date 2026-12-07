@@ -1,6 +1,8 @@
-# master — unreleased
+# master 2.1.0
 
-Fresh-pane relay. A project workflow command with `/master` or `$master` appended that changes family or resumes after a long session, inside a detected orchestrator, now delegates to one worker: the run starts with `Delegating to 1 agent: <reason>`, the worker gets a clean pane at that family's effort from the profile's Workflow effort, and its first message is the command without the invocation. With no orchestrator, the solo rule holds. Not tagged or released yet.
+Fresh-pane relay. A project workflow command with `/master` or `$master` appended that changes family or resumes after a long session, inside a detected orchestrator, now delegates to one worker: the run starts with `Delegating to 1 agent: <reason>`, the worker gets a clean pane at that family's effort from the profile's Workflow effort, and its first message is the command without the invocation. With no orchestrator, the solo rule holds.
+
+Acquire the whole skill directory at `skill/master/v2.1.0` when that tag is published. The package works independently and includes its own MIT license.
 
 # master 2.0.0
 

@@ -1,6 +1,6 @@
 # master changelog
 
-## [Unreleased]
+## [2.1.0] — 2026-12-06
 
 - Fresh-pane relay. A project workflow command with `/master` or `$master` appended that changes family (spec, plan, execution) or resumes after a long session, run inside a detected orchestrator, is the named exception to "stay solo for one sequential change": the run starts with `Delegating to 1 agent: <reason>`, launches one worker in a clean pane at that family's effort from the profile's Workflow effort, and sends it the command without the invocation as its first message. With no orchestrator, the solo rule holds.
 
