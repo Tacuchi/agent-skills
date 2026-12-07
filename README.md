@@ -72,7 +72,7 @@ The catalog validation workflow runs on Linux with Node.js 22.
 ### Catalog
 
 <!-- catalog:start -->
-Index revision: **29** (schema 1).
+Index revision: **30** (schema 1).
 
 ### Active offers
 
@@ -81,7 +81,7 @@ Index revision: **29** (schema 1).
 | System diagrams | architecture | own | https://github.com/Tacuchi/agent-skills | skills/architecture/system-diagrams/SKILL.md | skill/system-diagrams/v3.0.0 | Tacuchi | not verified |
 | SQL authoring | data | own | https://github.com/Tacuchi/agent-skills | skills/data/sql-authoring/SKILL.md | skill/sql-authoring/v2.2.0 | Tacuchi | not verified |
 | Coordinating agents | orchestration | own | https://github.com/Tacuchi/agent-skills | skills/orchestration/coordinating-agents/SKILL.md | skill/coordinating-agents/v2.0.0 | Tacuchi | not verified |
-| Master | orchestration | own | https://github.com/Tacuchi/agent-skills | skills/orchestration/master/SKILL.md | skill/master/v2.0.0 | Tacuchi | not verified |
+| Master | orchestration | own | https://github.com/Tacuchi/agent-skills | skills/orchestration/master/SKILL.md | skill/master/v2.1.0 | Tacuchi | not verified |
 | Authoring skills | agents | own | https://github.com/Tacuchi/agent-skills | skills/agents/authoring-skills/SKILL.md | skill/authoring-skills/v2.0.0 | Tacuchi | not verified |
 | Creating tools | agents | own | https://github.com/Tacuchi/agent-skills | skills/agents/creating-tools/SKILL.md | skill/creating-tools/v2.0.0 | Tacuchi | not verified |
 | Coding standards | engineering | own | https://github.com/Tacuchi/agent-skills | skills/engineering/coding-standards/SKILL.md | skill/coding-standards/v2.0.0 | Tacuchi | not verified |
