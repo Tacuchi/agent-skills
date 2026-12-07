@@ -1,3 +1,7 @@
+# master — unreleased
+
+Fresh-pane relay. A project workflow command with `/master` or `$master` appended that changes family or resumes after a long session, inside a detected orchestrator, now delegates to one worker: the run starts with `Delegating to 1 agent: <reason>`, the worker gets a clean pane at that family's effort from the profile's Workflow effort, and its first message is the command without the invocation. With no orchestrator, the solo rule holds. Not tagged or released yet.
+
 # master 2.0.0
 
 New description. It names the capability first, keeps the `/master` and `$master` triggers and adds a negative scope: not for a git master branch, nor for supervising workers someone else launched, which the `coordinating-agents` skill covers. A changed description makes this a major version.

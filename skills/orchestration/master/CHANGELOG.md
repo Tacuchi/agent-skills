@@ -1,5 +1,9 @@
 # master changelog
 
+## [Unreleased]
+
+- Fresh-pane relay. A project workflow command with `/master` or `$master` appended that changes family (spec, plan, execution) or resumes after a long session, run inside a detected orchestrator, is the named exception to "stay solo for one sequential change": the run starts with `Delegating to 1 agent: <reason>`, launches one worker in a clean pane at that family's effort from the profile's Workflow effort, and sends it the command without the invocation as its first message. With no orchestrator, the solo rule holds.
+
 ## [2.0.0] — 2026-12-02
 
 - New description. It names the capability first, keeps the `/master` and `$master` triggers and adds a negative scope: not for a git master branch, nor for supervising workers someone else launched, which the `coordinating-agents` skill covers. A changed description makes this a major version.
